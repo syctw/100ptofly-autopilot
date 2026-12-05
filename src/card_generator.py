@@ -659,6 +659,224 @@ def render_subtitle_banner(text: str, market_code: str, out_path: Path) -> Path:
     return out_path
 
 
+def _wrap_cjk_text(
+    draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int
+) -> List[str]:
+    """Wrap CJK/Korean/Latin text cleanly so it never overflows `max_width`."""
+    lines: List[str] = []
+    cur = ""
+    for ch in text:
+        candidate = cur + ch
+        bbox = draw.textbbox((0, 0), candidate, font=font)
+        if (bbox[2] - bbox[0]) <= max_width or not cur:
+            cur = candidate
+        else:
+            lines.append(cur.strip())
+            cur = ch
+    if cur.strip():
+        lines.append(cur.strip())
+    return lines
+
+
+def render_trend_feed_card(
+    *,
+    market_code: str,
+    badge: str,
+    hook_headline: str,
+    points: List[Tuple[str, str]],
+    takeaway: str,
+    out_path: Path,
+    bg_photo_path: Optional[Path] = None,
+) -> Path:
+    """Render a high-impact 4:5 (1080x1350) breaking-news Travel Alert card for IG & Threads."""
+    width, height = 1080, 1350
+    cfg = MARKETS[market_code]
+    alert_red = (239, 51, 64)
+    gold = (255, 214, 102)
+
+    if bg_photo_path and Path(bg_photo_path).exists():
+        img = _apply_cinematic_vignette(_cover_crop_bg(Path(bg_photo_path), width, height), 195, 230)
+        draw = ImageDraw.Draw(img, "RGBA")
+        draw.rectangle([0, 0, width, height], fill=(9, 16, 30, 145))
+    else:
+        img = _create_gradient_bg(width, height, (14, 20, 36), (26, 18, 34)).convert("RGBA")
+        draw = ImageDraw.Draw(img, "RGBA")
+
+    f_badge = _load_font(market_code, 30, bold=True)
+    # Auto-fit headline size cleanly so no single orphan char wraps onto line 2
+    f_head = _load_font(market_code, 56, bold=True)
+    for sz in (56, 50, 44):
+        cand = _load_font(market_code, sz, bold=True)
+        hb = draw.textbbox((0, 0), hook_headline, font=cand)
+        if (hb[2] - hb[0]) <= width - 110:
+            f_head = cand
+            break
+    f_num = _load_font(market_code, 38, bold=True)
+    f_pt_t = _load_font(market_code, 34, bold=True)
+    f_pt_d = _load_font(market_code, 26, bold=False)
+    f_take = _load_font(market_code, 28, bold=True)
+    f_foot = _load_font(market_code, 22, bold=False)
+
+    # Top breaking alert pill
+    bb = draw.textbbox((0, 0), badge, font=f_badge)
+    bw = (bb[2] - bb[0]) + 56
+    draw.rounded_rectangle([(width - bw) / 2, 62, (width + bw) / 2, 124], radius=31, fill=alert_red)
+    _draw_centered_text(draw, width / 2, 74, badge, f_badge, (255, 255, 255))
+
+    # Big wrapped headline
+    head_lines = _wrap_cjk_text(draw, hook_headline, f_head, width - 130)[:2]
+    hy = 152
+    for hl in head_lines:
+        _draw_centered_text(draw, width / 2, hy, hl, f_head, gold)
+        hy += 74
+
+    # 3 numbered frosted checklist cards
+    card_y = max(315, hy + 24)
+    for idx, (pt_title, pt_detail) in enumerate(points[:3], start=1):
+        box_h = 225
+        draw.rounded_rectangle(
+            [64, card_y, width - 64, card_y + box_h],
+            radius=28,
+            fill=(14, 23, 42, 228),
+            outline=(255, 255, 255, 48),
+            width=2,
+        )
+        # Number circle badge
+        draw.rounded_rectangle([92, card_y + 26, 168, card_y + 102], radius=20, fill=alert_red)
+        _draw_centered_text(draw, 130, card_y + 40, f"0{idx}", f_num, (255, 255, 255))
+
+        draw.text((192, card_y + 28), pt_title, font=f_pt_t, fill=(255, 255, 255))
+        det_lines = _wrap_cjk_text(draw, pt_detail, f_pt_d, width - 290)[:3]
+        dy = card_y + 84
+        for dl in det_lines:
+            draw.text((192, dy), dl, font=f_pt_d, fill=(208, 222, 244))
+            dy += 38
+        card_y += box_h + 24
+
+    # Takeaway gold strip
+    take_y = min(height - 185, card_y + 8)
+    draw.rounded_rectangle([64, take_y, width - 64, take_y + 86], radius=22, fill=(255, 214, 102, 235))
+    take_lines = _wrap_cjk_text(draw, takeaway, f_take, width - 170)[:2]
+    ty = take_y + (26 if len(take_lines) == 1 else 12)
+    for tl in take_lines:
+        _draw_centered_text(draw, width / 2, ty, tl, f_take, (15, 23, 42))
+        ty += 34
+
+    footer = f"{cfg.brand_name}  |  {cfg.handle}  |  YouTube {cfg.youtube_handle}"
+    _draw_centered_text(draw, width / 2, height - 62, footer, f_foot, (186, 204, 232))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(out_path, format="JPEG", quality=94, optimize=True)
+    return out_path
+
+
+def render_trend_scene_slide(
+    *,
+    market_code: str,
+    scene_type: str,  # "hook" | "point1" | "point2" | "cta"
+    badge: str,
+    hook_headline: str,
+    points: List[Tuple[str, str]],
+    takeaway: str,
+    out_path: Path,
+    bg_photo_path: Optional[Path] = None,
+) -> Path:
+    """Render one of the 4 vivid 9:16 (1080x1920) Travel Alert video scenes over real scenery."""
+    width, height = 1080, 1920
+    cfg = MARKETS[market_code]
+    alert_red = (239, 51, 64)
+    gold = (255, 214, 102)
+
+    if bg_photo_path and Path(bg_photo_path).exists():
+        img = _apply_cinematic_vignette(_cover_crop_bg(Path(bg_photo_path), width, height), 150, 205)
+    else:
+        img = _create_gradient_bg(width, height, (14, 22, 42), (32, 18, 36)).convert("RGBA")
+
+    draw = ImageDraw.Draw(img, "RGBA")
+    f_badge = _load_font(market_code, 38, bold=True)
+    f_big = _load_font(market_code, 70, bold=True)
+    f_med = _load_font(market_code, 42, bold=True)
+    f_det = _load_font(market_code, 34, bold=False)
+    f_num = _load_font(market_code, 46, bold=True)
+
+    # Top breaking badge on all scenes
+    bb = draw.textbbox((0, 0), badge, font=f_badge)
+    bw = (bb[2] - bb[0]) + 64
+    draw.rounded_rectangle([(width - bw) / 2, 165, (width + bw) / 2, 240], radius=38, fill=alert_red)
+    _draw_centered_text(draw, width / 2, 179, badge, f_badge, (255, 255, 255))
+
+    if scene_type == "hook":
+        draw.rounded_rectangle(
+            [64, 1040, width - 64, 1465],
+            radius=40,
+            fill=(10, 16, 30, 216),
+            outline=gold,
+            width=4,
+        )
+        lines = _wrap_cjk_text(draw, hook_headline, f_big, width - 200)[:3]
+        ly = 1105
+        for ln in lines:
+            _draw_centered_text(draw, width / 2, ly, ln, f_big, (255, 255, 255))
+            ly += 92
+        sub = "出國前必看 3 大重點 ↓" if market_code == "tw" else "출국 전 필수 체크 3가지 ↓"
+        _draw_centered_text(draw, width / 2, 1385, sub, f_med, gold)
+
+    elif scene_type in ("point1", "point2"):
+        # point1 shows Rule 01 & 02; point2 shows Rule 03 + Takeaway
+        draw.rounded_rectangle(
+            [64, 960, width - 64, 1475],
+            radius=38,
+            fill=(10, 16, 30, 222),
+            outline=(255, 255, 255, 70),
+            width=3,
+        )
+        if scene_type == "point1":
+            shown = [(1, points[0]), (2, points[1])]
+            py = 1005
+            for idx, (pt_t, pt_d) in shown:
+                draw.rounded_rectangle([100, py, 186, py + 76], radius=20, fill=alert_red)
+                _draw_centered_text(draw, 143, py + 12, f"0{idx}", f_num, (255, 255, 255))
+                draw.text((212, py + 8), pt_t, font=f_med, fill=gold)
+                dlines = _wrap_cjk_text(draw, pt_d, f_det, width - 300)[:2]
+                dy = py + 72
+                for dl in dlines:
+                    draw.text((212, dy), dl, font=f_det, fill=(235, 242, 255))
+                    dy += 44
+                py += 225
+        else:
+            pt_t, pt_d = points[2]
+            draw.rounded_rectangle([100, 1010, 186, 1086], radius=20, fill=alert_red)
+            _draw_centered_text(draw, 143, 1022, "03", f_num, (255, 255, 255))
+            draw.text((212, 1018), pt_t, font=f_med, fill=gold)
+            dlines = _wrap_cjk_text(draw, pt_d, f_det, width - 300)[:3]
+            dy = 1090
+            for dl in dlines:
+                draw.text((212, dy), dl, font=f_det, fill=(235, 242, 255))
+                dy += 46
+            # Gold takeaway box
+            draw.rounded_rectangle([100, 1290, width - 100, 1430], radius=24, fill=(255, 214, 102, 238))
+            tlines = _wrap_cjk_text(draw, takeaway, f_det, width - 250)[:2]
+            ty = 1335 if len(tlines) == 1 else 1312
+            for tl in tlines:
+                _draw_centered_text(draw, width / 2, ty, tl, f_det, (15, 23, 42))
+                ty += 44
+
+    else:  # cta
+        draw.rounded_rectangle([64, 960, width - 64, 1465], radius=40, fill=(10, 16, 30, 218))
+        _draw_centered_text(draw, width / 2, 1005, cfg.brand_name, _load_font(market_code, 58, bold=True), (255, 255, 255))
+        sub = "每天最新旅遊新制＋跳水機票" if market_code == "tw" else "매일 최신 여행 규정 + 초특가 항공권"
+        _draw_centered_text(draw, width / 2, 1092, sub, f_med, gold)
+        yt_btn = f"▶ 訂閱 YouTube  {cfg.youtube_handle}" if market_code == "tw" else f"▶ 유튜브 구독  {cfg.youtube_handle}"
+        draw.rounded_rectangle([110, 1175, width - 110, 1295], radius=60, fill=(255, 0, 51, 250))
+        _draw_centered_text(draw, width / 2, 1208, yt_btn, _load_font(market_code, 44, bold=True), (255, 255, 255))
+        hint = "今日國際線跳水機票連結在下方資訊欄 ↓" if market_code == "tw" else "오늘 뜬 국제선 초특가 링크는 아래 설명란 ↓"
+        _draw_centered_text(draw, width / 2, 1352, hint, f_det, (226, 238, 255))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(out_path, format="JPEG", quality=93)
+    return out_path
+
+
 def generate_boarding_pass_cards(deal: FlightDeal, output_dir: Path = OUTPUT_DIR) -> GeneratedCards:
     """Generate both 4:5 (Feed/Threads) and 9:16 (Reels/Shorts/TikTok) boarding pass cards."""
     slug = f"{deal.market}_{deal.episode_label.lstrip('#')}_{deal.origin}_{deal.destination}_{deal.depart_date}"

@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -34,7 +35,8 @@ from .publishers.tiktok import publish_tiktok
 from .publishers.x_twitter import publish_x
 from .publishers.youtube import publish_youtube_shorts
 from .r2_uploader import R2Uploader
-from .video_generator import generate_short_video
+from .trend_engine import build_trend_copy_bundle, fetch_best_trend
+from .video_generator import generate_short_video, generate_trend_assets_and_video
 
 ALL_PLATFORMS = ("threads", "instagram", "youtube", "tiktok", "x")
 
@@ -260,9 +262,138 @@ def run_market(
     return summaries
 
 
+def run_trend_market(
+    market_code: str,
+    *,
+    db: AutopilotDB,
+    dry_run: bool,
+    demo: bool,
+    platforms: List[str],
+    skip_video: bool,
+) -> List[Dict[str, Any]]:
+    """Run the viral travel news / regulation Shorts pipeline for one market."""
+    shared = load_shared_credentials()
+    market_creds = load_market_credentials(market_code)
+    market_cfg = MARKETS[market_code]
+    r2 = R2Uploader(shared)
+
+    logger.info(
+        "=== Starting TREND mode [%s] %s (%s) | dry_run=%s demo=%s ===",
+        market_code.upper(),
+        market_cfg.brand_name,
+        market_cfg.handle,
+        dry_run,
+        demo,
+    )
+
+    topic = fetch_best_trend(market_code, shared, db, demo=demo, ignore_dedup=dry_run)
+    if not topic:
+        logger.info("[%s] No fresh travel trend topic available.", market_code.upper())
+        return []
+
+    copy = build_trend_copy_bundle(topic, shared)
+    need_video = not skip_video and (
+        "youtube" in platforms
+        or "tiktok" in platforms
+        or ("instagram" in platforms and market_creds.ig_media_type == "REELS")
+    )
+    feed_card_path, video_path = generate_trend_assets_and_video(
+        topic, OUTPUT_DIR, creds=shared, skip_video=not need_video
+    )
+
+    card_4x5_url = ""
+    video_url = ""
+    if not dry_run and r2.is_configured:
+        key_prefix = f"trends/{market_code}/{topic.trend_key}"
+        card_4x5_url = r2.upload_file(feed_card_path, f"{key_prefix}_4x5.jpg")
+        if video_path and market_creds.ig_media_type == "REELS" and "instagram" in platforms:
+            video_url = r2.upload_file(video_path, f"{key_prefix}_9x16.mp4")
+
+    # Publish YouTube Shorts FIRST so exact Shorts URL funnels into Threads 1st reply!
+    results: Dict[str, Any] = {}
+    published_youtube_url = ""
+
+    if "youtube" in platforms:
+        try:
+            yt_res = publish_youtube_shorts(market_creds, copy, video_path=video_path, dry_run=dry_run)
+            results["youtube"] = yt_res
+            if yt_res.get("status") == "published" and yt_res.get("url"):
+                published_youtube_url = str(yt_res["url"])
+                copy = build_trend_copy_bundle(topic, shared, youtube_url=published_youtube_url)
+        except Exception as exc:
+            logger.exception("[%s] Trend YouTube Shorts publish failed", market_code.upper())
+            results["youtube"] = {"status": "error", "error": str(exc)}
+
+    if "threads" in platforms:
+        try:
+            results["threads"] = publish_threads(market_creds, copy, image_url=card_4x5_url, dry_run=dry_run)
+        except Exception as exc:
+            logger.exception("[%s] Trend Threads publish failed", market_code.upper())
+            results["threads"] = {"status": "error", "error": str(exc)}
+
+    if "instagram" in platforms:
+        try:
+            results["instagram"] = publish_instagram(
+                market_creds, copy, image_url=card_4x5_url, video_url=video_url, dry_run=dry_run
+            )
+        except Exception as exc:
+            logger.exception("[%s] Trend Instagram publish failed", market_code.upper())
+            results["instagram"] = {"status": "error", "error": str(exc)}
+
+    if "tiktok" in platforms:
+        try:
+            results["tiktok"] = publish_tiktok(market_creds, copy, video_path=video_path, dry_run=dry_run)
+        except Exception as exc:
+            logger.exception("[%s] Trend TikTok publish failed", market_code.upper())
+            results["tiktok"] = {"status": "error", "error": str(exc)}
+
+    if "x" in platforms:
+        try:
+            results["x"] = publish_x(market_creds, copy, dry_run=dry_run)
+        except Exception as exc:
+            logger.exception("[%s] Trend X publish failed", market_code.upper())
+            results["x"] = {"status": "error", "error": str(exc)}
+
+    any_published = any(r.get("status") == "published" for r in results.values())
+    if not dry_run and any_published:
+        db.record_published_trend(
+            market=market_code,
+            trend_key=topic.trend_key,
+            title=topic.hook_headline,
+            source_url=topic.source_url,
+            results=results,
+        )
+        logger.info("[%s] Committed trend '%s' to SQLite (14d dedup active).", market_code.upper(), topic.trend_key)
+
+    return [
+        {
+            "mode": "trend",
+            "market": market_code,
+            "trend_key": topic.trend_key,
+            "headline": topic.hook_headline,
+            "card_4x5": str(feed_card_path),
+            "video": str(video_path) if video_path else None,
+            "youtube_url": published_youtube_url,
+            "results": results,
+        }
+    ]
+
+
+def _resolve_auto_mode() -> str:
+    """In 3x/day cron schedule: 04:00 UTC (noon TPE/ICN) -> 'trend', morning & evening -> 'deals'."""
+    utc_hour = datetime.now(timezone.utc).hour
+    return "trend" if 3 <= utc_hour <= 7 else "deals"
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="100ptofly TW + KR Dual-Market Flight & Hotel Deal Autopilot"
+        description="100ptofly TW + KR Dual-Market Flight & Trend Autopilot"
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("deals", "trend", "auto"),
+        default="deals",
+        help="Content mode: 'deals' (flight deals), 'trend' (viral travel rules/news), or 'auto' (2 deals + 1 trend/day).",
     )
     parser.add_argument(
         "--market",
@@ -318,6 +449,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             logger.error("Invalid platforms: %s (choose from %s)", invalid, ALL_PLATFORMS)
             return 2
 
+    effective_mode = _resolve_auto_mode() if args.mode == "auto" else args.mode
     target_markets = ["tw", "kr"] if args.market == "all" else [args.market]
     db = AutopilotDB()
     all_summaries: List[Dict[str, Any]] = []
@@ -325,16 +457,26 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     for m in target_markets:
         try:
-            summaries = run_market(
-                m,
-                db=db,
-                dry_run=args.dry_run,
-                demo=args.demo,
-                platforms=platforms,
-                min_discount=args.min_discount,
-                max_deals=args.max_deals,
-                skip_video=args.skip_video,
-            )
+            if effective_mode == "trend":
+                summaries = run_trend_market(
+                    m,
+                    db=db,
+                    dry_run=args.dry_run,
+                    demo=args.demo,
+                    platforms=platforms,
+                    skip_video=args.skip_video,
+                )
+            else:
+                summaries = run_market(
+                    m,
+                    db=db,
+                    dry_run=args.dry_run,
+                    demo=args.demo,
+                    platforms=platforms,
+                    min_discount=args.min_discount,
+                    max_deals=args.max_deals,
+                    skip_video=args.skip_video,
+                )
             all_summaries.extend(summaries)
             for s in summaries:
                 for res in s.get("results", {}).values():

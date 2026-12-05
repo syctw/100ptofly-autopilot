@@ -16,9 +16,12 @@ from src.affiliates import build_affiliate_links, sync_deals_json
 from src.card_generator import (
     generate_boarding_pass_cards,
     render_subtitle_banner,
+    render_trend_feed_card,
+    render_trend_scene_slide,
     render_video_cta_overlay,
     render_video_hook_overlay,
 )
+from src.trend_engine import build_trend_copy_bundle, fetch_best_trend
 from src.video_generator import _pick_bgm_track
 from src.config import SharedCredentials, load_market_credentials
 from src.copywriter import build_copy_bundle
@@ -221,9 +224,60 @@ class AutopilotTestSuite(unittest.TestCase):
         for intl_tw in ("NRT", "KIX", "ICN", "CJU", "BKK", "DAD"):
             self.assertFalse(is_domestic_destination("tw", intl_tw))
 
+    def test_trend_engine_dedup_cards_and_copy(self) -> None:
+        shared = SharedCredentials("t", "m", "", "", "", "", "", "", "", "", "", "https://syctw.github.io/100ptofly-autopilot/")
+        with tempfile.TemporaryDirectory() as tmp:
+            db = AutopilotDB(Path(tmp) / "trend.db")
+            for market in ("tw", "kr"):
+                topic = fetch_best_trend(market, shared, db, demo=True)
+                self.assertIsNotNone(topic)
+                copy = build_trend_copy_bundle(topic, shared, youtube_url="https://youtube.com/shorts/demo123")
+                self.assertNotIn("http://", copy.threads_main)
+                self.assertNotIn("https://", copy.threads_main)
+                self.assertIn("https://youtube.com/shorts/demo123", copy.threads_reply)
+                self.assertLessEqual(len(copy.threads_reply), 500)
+                self.assertNotIn("https://", copy.x_text)
+
+                feed_card = render_trend_feed_card(
+                    market_code=market,
+                    badge=topic.badge,
+                    hook_headline=topic.hook_headline,
+                    points=topic.points,
+                    takeaway=topic.takeaway,
+                    out_path=Path(tmp) / f"{market}_trend_4x5.jpg",
+                )
+                self.assertTrue(feed_card.exists())
+                with Image.open(feed_card) as im:
+                    self.assertEqual(im.size, (1080, 1350))
+
+                scene = render_trend_scene_slide(
+                    market_code=market,
+                    scene_type="point1",
+                    badge=topic.badge,
+                    hook_headline=topic.hook_headline,
+                    points=topic.points,
+                    takeaway=topic.takeaway,
+                    out_path=Path(tmp) / f"{market}_trend_pt1.jpg",
+                )
+                self.assertTrue(scene.exists())
+                with Image.open(scene) as im:
+                    self.assertEqual(im.size, (1080, 1920))
+
+                self.assertFalse(db.is_trend_duplicate(market, topic.trend_key))
+                db.record_published_trend(
+                    market=market,
+                    trend_key=topic.trend_key,
+                    title=topic.hook_headline,
+                    source_url=topic.source_url,
+                    results={"youtube": {"status": "published"}},
+                )
+                self.assertTrue(db.is_trend_duplicate(market, topic.trend_key))
+
     def test_cli_demo_dry_run_both_markets(self) -> None:
         rc = cli_main(["--market", "all", "--demo", "--dry-run", "--skip-video"])
         self.assertEqual(rc, 0)
+        rc_trend = cli_main(["--mode", "trend", "--market", "all", "--demo", "--dry-run", "--skip-video"])
+        self.assertEqual(rc_trend, 0)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,15 @@ on:
     - cron: "0 11 * * *"
   workflow_dispatch:
     inputs:
+      mode:
+        description: "內容模式 (deals=跳水機票 / trend=熱門旅遊新制話題 / auto=自動混排)"
+        required: true
+        default: "deals"
+        type: choice
+        options:
+          - deals
+          - trend
+          - auto
       market:
         description: "執行市場 (kr / tw / all)"
         required: true
@@ -98,6 +107,7 @@ jobs:
           ELEVENLABS_VOICE_ID_TW: ${{ vars.ELEVENLABS_VOICE_ID_TW }}
           ELEVENLABS_VOICE_ID_KR: ${{ vars.ELEVENLABS_VOICE_ID_KR }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 
           # Taiwan market isolated secrets (TW_*)
           TW_THREADS_ACCESS_TOKEN: ${{ secrets.TW_THREADS_ACCESS_TOKEN }}
@@ -133,11 +143,12 @@ jobs:
           KR_X_ACCESS_TOKEN_SECRET: ${{ secrets.KR_X_ACCESS_TOKEN_SECRET }}
           KR_X_INCLUDE_LINK: ${{ vars.KR_X_INCLUDE_LINK || 'false' }}
         run: |
+          MODE="${{ github.event.inputs.mode || 'auto' }}"
           MARKET="${{ github.event.inputs.market || 'all' }}"
           PLATFORMS="${{ github.event.inputs.platforms || 'all' }}"
           MIN_DISCOUNT="${{ github.event.inputs.min_discount || '22' }}"
 
-          ARGS=(--market "$MARKET" --platforms "$PLATFORMS" --min-discount "$MIN_DISCOUNT")
+          ARGS=(--mode "$MODE" --market "$MARKET" --platforms "$PLATFORMS" --min-discount "$MIN_DISCOUNT")
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             ARGS+=(--dry-run)
           fi

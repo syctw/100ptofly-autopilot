@@ -334,6 +334,7 @@ class SharedCredentials:
     elevenlabs_voice_id_tw: str = ""
     elevenlabs_voice_id_kr: str = ""
     openai_api_key: str = ""
+    gemini_api_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -386,6 +387,7 @@ def load_shared_credentials() -> SharedCredentials:
         elevenlabs_voice_id_tw=_env("ELEVENLABS_VOICE_ID_TW", "21m00Tcm4TlvDq8ikWAM"),
         elevenlabs_voice_id_kr=_env("ELEVENLABS_VOICE_ID_KR", "EXAVITQu4vr4xnSDxMaL"),
         openai_api_key=_env("OPENAI_API_KEY"),
+        gemini_api_key=_env("GEMINI_API_KEY"),
     )
 
 

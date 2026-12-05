@@ -72,6 +72,19 @@ class AutopilotDB:
 
                 CREATE INDEX IF NOT EXISTS idx_price_history_route
                     ON price_history (market, origin, destination, observed_at);
+
+                CREATE TABLE IF NOT EXISTS seen_trends (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    trend_key TEXT NOT NULL,
+                    market TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    source_url TEXT NOT NULL DEFAULT '',
+                    published_at TEXT NOT NULL,
+                    results_json TEXT NOT NULL DEFAULT '{}'
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_seen_trends_key
+                    ON seen_trends (trend_key, published_at);
                 """
             )
 
@@ -231,3 +244,36 @@ class AutopilotDB:
         # 65th percentile reflects typical normal fare better than raw min
         idx = min(len(prices) - 1, int(len(prices) * 0.65))
         return prices[idx]
+
+    def is_trend_duplicate(self, market: str, trend_key: str, days: int = 14) -> bool:
+        """Return True if the same trend topic was published in the last `days` days."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT 1 FROM seen_trends
+                WHERE market = ? AND trend_key = ? AND published_at >= ?
+                LIMIT 1
+                """,
+                (market, trend_key, cutoff),
+            ).fetchone()
+            return row is not None
+
+    def record_published_trend(
+        self,
+        *,
+        market: str,
+        trend_key: str,
+        title: str,
+        source_url: str,
+        results: Dict[str, object],
+    ) -> None:
+        now = self._now_iso()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO seen_trends (trend_key, market, title, source_url, published_at, results_json)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (trend_key, market, title, source_url, now, json.dumps(results, ensure_ascii=False)),
+            )

@@ -91,6 +91,11 @@ BAD_TITLE_WORDS = (
     "station_map", "timetable", "schema", "graph", "symbol",
     "painting", "print", "ukiyo", "woodblock", "hiroshige", "hokusai",
     "sketch", "drawing", "illustration", "met_dp", "lacma", "engraving",
+    # Exclude dull indoor/waiting-area/utility shots; keep scenic outdoor travel landscapes!
+    "waiting", "waiting_area", "lobby", "corridor", "counter", "check-in",
+    "checkin", "security", "desk", "office", "toilet", "restroom", "parking",
+    "interior", "inside", "hallway", "baggage_claim", "escalator", "elevator",
+    "sign", "poster", "notice", "ticket", "bus_stop", "departure_board",
 )
 
 

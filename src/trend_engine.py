@@ -85,7 +85,7 @@ EVERGREEN_TRENDS: Dict[str, List[dict]] = {
                 ("기내 충전 절대 금지", "비행 중 보조배터리로 폰 충전하거나 기내 USB로 보조배터리 충전하는 건 금지!"),
             ],
             "takeaway": "100Wh 이하 최대 5개까지 기내 반입 가능 (위탁 수하물 절대 불가)",
-            "image_queries": ["Incheon International Airport terminal", "airplane cabin window sunset", "airport security departure gate"],
+            "image_queries": ["Mount Fuji sunset landscape", "airplane wing above clouds sunset", "Kyoto Fushimi Inari sunset"],
             "source_title": "항공사 보조배터리 기내 반입 강화 규정 총정리",
             "tts_script": (
                 "잠깐! 비행기 탈 때 보조배터리 이렇게 넣으면 바로 걸립니다! "
@@ -107,7 +107,7 @@ EVERGREEN_TRENDS: Dict[str, List[dict]] = {
                 ("여권 원본 + 세관 확인 필수", "출국 전 공항 세관 키오스크에서 구매 내역과 물품 확인 절차를 꼭 여유 있게 챙기세요!"),
             ],
             "takeaway": "일본 쇼핑 전 최신 면세 환급 절차와 공항 도착 시간 여유(+30분) 확보!",
-            "image_queries": ["Osaka Dotonbori night", "Tokyo Shibuya Crossing night", "Narita Airport terminal Japan"],
+            "image_queries": ["Osaka Dotonbori night", "Mount Fuji cherry blossom landscape", "Kyoto Yasaka Pagoda sunset"],
             "source_title": "일본 외국인 면세 제도 개편(사후 환급제) 핵심 정리",
             "tts_script": (
                 "일본 여행 가기 전 꼭 아셔야 할 면세 신제도 핵심 3가지! "
@@ -129,7 +129,7 @@ EVERGREEN_TRENDS: Dict[str, List[dict]] = {
                 ("출국 전 모바일 탑승권 캡처", "공항 와이파이 끊겨도 바로 스캔할 수 있게 바코드를 사진으로 저장해두세요!"),
             ],
             "takeaway": "스마트패스 + 셀프 백드랍 조합이면 성수기에도 출국 10분 컷!",
-            "image_queries": ["Incheon International Airport", "airplane takeoff runway sunset", "Tokyo skyline night"],
+            "image_queries": ["Okinawa turquoise ocean beach", "airplane wing above clouds sunset", "Tokyo skyline sunset"],
             "source_title": "인천공항 출국 대기 줄이는 스마트패스 및 수하물 체크리스트",
             "tts_script": (
                 "인천공항 성수기에 줄 서서 시간 버리지 마세요! "
@@ -153,7 +153,7 @@ EVERGREEN_TRENDS: Dict[str, List[dict]] = {
                 ("標示瓦時 Wh＋單獨絕緣", "需清楚標示容量（100Wh以下），建議個別裝進透明夾鏈袋防短路最保險！"),
             ],
             "takeaway": "行動電源一律隨身手提、不可托運、不可放頭頂置物櫃！",
-            "image_queries": ["Taoyuan International Airport terminal", "airplane cabin window sunset", "airport departure gate"],
+            "image_queries": ["Mount Fuji sunrise landscape", "airplane wing above clouds sunset", "Okinawa turquoise beach"],
             "source_title": "航空公司行動電源登機與機上使用新規定整理",
             "tts_script": (
                 "出國注意！行動電源放錯地方上機直接被警告！"
@@ -282,7 +282,7 @@ def _distill_with_gemini(
         '    ["<short bold title 3 (<=14 chars)>", "<1-line practical rule (<=34 chars)>"]\n'
         "  ],\n"
         '  "takeaway": "<1 short summary line (<=36 chars)>",\n'
-        '  "image_queries": ["<English Wikimedia landmark/airport photo query 1>", "<query 2>", "<query 3>"],\n'
+        '  "image_queries": ["<English scenic outdoor travel landscape photo query 1 (nature/ocean/skyline/sunset, NEVER indoor airport rooms)>", "<scenic landscape query 2>", "<scenic landscape query 3>"],\n'
         '  "tts_script": "<energetic 14-16 second spoken voiceover script ending with subscribe CTA, plain text no symbols>",\n'
         '  "engagement_question": "<1 short comment-bait question>",\n'
         '  "hashtags": ["#tag1", "#tag2", "#tag3", "#tag4"]\n'

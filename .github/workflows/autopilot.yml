@@ -176,7 +176,7 @@ jobs:
           retention-days: 7
 
       - name: Persist SQLite state & bio_site/deals.json
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+        if: ${{ always() && github.event.inputs.dry_run != 'true' }}
         run: |
           git config user.name "100ptofly-bot"
           git config user.email "100ptofly-bot@users.noreply.github.com"

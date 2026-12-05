@@ -289,48 +289,50 @@ def _distill_with_gemini(
         "}"
     )
 
-    try:
-        resp = requests.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
-            params={"key": api_key},
-            headers={"Content-Type": "application/json"},
-            json={
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "temperature": 0.65,
-                    "responseMimeType": "application/json",
+    for model_name in ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"):
+        try:
+            resp = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+                params={"key": api_key},
+                headers={"Content-Type": "application/json"},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": 0.65,
+                        "responseMimeType": "application/json",
+                    },
                 },
-            },
-            timeout=35,
-        )
-        if resp.status_code != 200:
-            logger.warning("Gemini API HTTP %s: %s", resp.status_code, resp.text[:250])
-            return None
-        raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-        raw_text = re.sub(r"^```json\s*|\s*```$", "", raw_text.strip())
-        data = json.loads(raw_text)
+                timeout=35,
+            )
+            if resp.status_code != 200:
+                logger.warning("Gemini API (%s) HTTP %s: %s", model_name, resp.status_code, resp.text[:250])
+                continue
+            raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            raw_text = re.sub(r"^```json\s*|\s*```$", "", raw_text.strip())
+            data = json.loads(raw_text)
 
-        points = [(str(p[0]), str(p[1])) for p in data["points"][:3]]
-        if len(points) < 3:
-            return None
-        trend_key = f"{market_code}-news-{hashlib.sha1(news_item['title'].encode('utf-8')).hexdigest()[:10]}"
-        return TrendTopic(
-            market=market_code,
-            trend_key=trend_key,
-            badge=str(data.get("badge", "TRAVEL ALERT")),
-            hook_headline=str(data["hook_headline"]),
-            points=points,
-            takeaway=str(data.get("takeaway", "")),
-            image_queries=[str(q) for q in data.get("image_queries", [])[:3]] or ["airport terminal sunset", "Tokyo Shibuya night", "airplane window clouds"],
-            source_title=news_item["title"],
-            source_url=news_item["link"],
-            tts_script=str(data["tts_script"]),
-            engagement_question=str(data.get("engagement_question", "")),
-            hashtags=[str(h) for h in data.get("hashtags", [])[:5]],
-        )
-    except Exception as exc:
-        logger.warning("Gemini trend distillation failed: %s", exc)
-        return None
+            points = [(str(p[0]), str(p[1])) for p in data["points"][:3]]
+            if len(points) < 3:
+                return None
+            trend_key = f"{market_code}-news-{hashlib.sha1(news_item['title'].encode('utf-8')).hexdigest()[:10]}"
+            logger.info("Gemini (%s) distilled trend successfully.", model_name)
+            return TrendTopic(
+                market=market_code,
+                trend_key=trend_key,
+                badge=str(data.get("badge", "TRAVEL ALERT")),
+                hook_headline=str(data["hook_headline"]),
+                points=points,
+                takeaway=str(data.get("takeaway", "")),
+                image_queries=[str(q) for q in data.get("image_queries", [])[:3]] or ["airport terminal sunset", "Tokyo Shibuya night", "airplane window clouds"],
+                source_title=news_item["title"],
+                source_url=news_item["link"],
+                tts_script=str(data["tts_script"]),
+                engagement_question=str(data.get("engagement_question", "")),
+                hashtags=[str(h) for h in data.get("hashtags", [])[:5]],
+            )
+        except Exception as exc:
+            logger.warning("Gemini (%s) trend distillation failed: %s", model_name, exc)
+    return None
 
 
 def _pick_evergreen_trend(market_code: str, db: AutopilotDB, *, ignore_dedup: bool = False) -> Optional[TrendTopic]:

@@ -37,6 +37,29 @@ def _resolve_page_access_token(page_id: str, token: str) -> str:
     return token
 
 
+def _build_fb_message(creds: MarketPlatformCredentials, copy: PlatformCopyBundle) -> str:
+    """Combine main copy with clickable YouTube + affiliate + cross-platform links directly in FB post body."""
+    # Remove Threads-specific "1st comment" pointer lines so FB post reads cleanly and natively
+    clean_lines = [
+        ln for ln in copy.threads_main.splitlines()
+        if "第一則留言" not in ln and "첫 번째 댓글" not in ln
+    ]
+    body = "\n".join(clean_lines).strip()
+    if creds.market == "tw":
+        cross_links = (
+            f"\n\n{copy.threads_reply}\n\n"
+            f"📸 Instagram：https://www.instagram.com/100ptofly.tw/\n"
+            f"🧵 Threads：https://www.threads.net/@100ptofly.tw"
+        )
+    else:
+        cross_links = (
+            f"\n\n{copy.threads_reply}\n\n"
+            f"📸 인스타그램: https://www.instagram.com/100ptofly.kr/\n"
+            f"🧵 스레드: https://www.threads.net/@100ptofly.kr"
+        )
+    return f"{body}{cross_links}"
+
+
 def publish_facebook_page(
     creds: MarketPlatformCredentials,
     copy: PlatformCopyBundle,
@@ -50,11 +73,14 @@ def publish_facebook_page(
     if not (page_id and raw_token):
         return {"status": "skipped", "reason": "missing_credentials"}
 
+    fb_message = _build_fb_message(creds, copy)
+
     if dry_run:
         return {
             "status": "dry_run",
             "page_id": page_id,
-            "main_has_url": ("http://" in copy.threads_main or "https://" in copy.threads_main),
+            "has_links": ("https://" in fb_message),
+            "message_length": len(fb_message),
         }
 
     if not image_url:
@@ -62,12 +88,12 @@ def publish_facebook_page(
 
     page_token = _resolve_page_access_token(page_id, raw_token)
 
-    # Step 1: Publish photo post WITHOUT external link (protects FB organic reach)
+    # Publish photo post with direct clickable YouTube + affiliate + IG/Threads links in post body
     photo_resp = requests.post(
         f"{FB_GRAPH_BASE}/{page_id}/photos",
         data={
             "url": image_url,
-            "message": copy.threads_main,
+            "message": fb_message,
             "published": "true",
             "access_token": page_token,
         },
@@ -80,35 +106,10 @@ def publish_facebook_page(
         )
 
     post_id = str(photo_json.get("post_id") or photo_json.get("id"))
-    logger.info("[%s] Facebook Brand Page post published: post_id=%s", creds.market.upper(), post_id)
-
-    # Step 2: Post 1st comment with YouTube Shorts URL + tracked affiliate links
-    comment_id = None
-    comment_error = None
-    try:
-        cmt_resp = requests.post(
-            f"{FB_GRAPH_BASE}/{post_id}/comments",
-            data={
-                "message": copy.threads_reply,
-                "access_token": page_token,
-            },
-            timeout=25,
-        )
-        cmt_json = cmt_resp.json() if cmt_resp.content else {}
-        if cmt_resp.status_code == 200 and "id" in cmt_json:
-            comment_id = str(cmt_json["id"])
-            logger.info("[%s] Facebook Page 1st comment published: id=%s", creds.market.upper(), comment_id)
-        else:
-            comment_error = str(cmt_json)
-            logger.warning("[%s] Facebook Page 1st comment failed: %s", creds.market.upper(), cmt_json)
-    except Exception as exc:
-        comment_error = str(exc)
-        logger.warning("[%s] Facebook Page 1st comment exception: %s", creds.market.upper(), exc)
+    logger.info("[%s] Facebook Brand Page post published with monetization links: post_id=%s", creds.market.upper(), post_id)
 
     return {
         "status": "published",
         "page_id": page_id,
         "post_id": post_id,
-        "comment_id": comment_id,
-        "comment_error": comment_error,
     }

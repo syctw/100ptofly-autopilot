@@ -272,18 +272,18 @@ def _distill_with_gemini(
         f"Transform this recent travel news headline into a punchy 15-second YouTube Short blueprint.\n"
         f"News Headline: {news_item['title']}\n"
         f"News Context: {news_item['summary']}\n\n"
-        "Return STRICT JSON ONLY (no markdown fences) with these exact keys:\n"
+        "Return STRICT JSON ONLY (no markdown fences) with these exact keys (NEVER use emoji in badge, hook_headline, points, or takeaway):\n"
         "{\n"
         '  "badge": "TRAVEL ALERT  •  <4-6 local chars>",\n'
-        '  "hook_headline": "<punchy 12-18 char shock hook headline, NO emoji>",\n'
+        '  "hook_headline": "<punchy 12-16 char shock hook headline, plain text NO emoji>",\n'
         '  "points": [\n'
-        '    ["<short bold title 1 (<=14 chars)>", "<1-line practical rule (<=34 chars)>"],\n'
-        '    ["<short bold title 2 (<=14 chars)>", "<1-line practical rule (<=34 chars)>"],\n'
-        '    ["<short bold title 3 (<=14 chars)>", "<1-line practical rule (<=34 chars)>"]\n'
+        '    ["<short bold title 1 (<=14 chars, NO emoji)>", "<1-line practical rule (<=32 chars, NO emoji)>"],\n'
+        '    ["<short bold title 2 (<=14 chars, NO emoji)>", "<1-line practical rule (<=32 chars, NO emoji)>"],\n'
+        '    ["<short bold title 3 (<=14 chars, NO emoji)>", "<1-line practical rule (<=32 chars, NO emoji)>"]\n'
         "  ],\n"
-        '  "takeaway": "<1 short summary line (<=36 chars)>",\n'
+        '  "takeaway": "<1 short summary line (<=34 chars, NO emoji)>",\n'
         '  "image_queries": ["<English scenic outdoor travel landscape photo query 1 (nature/ocean/skyline/sunset, NEVER indoor airport rooms)>", "<scenic landscape query 2>", "<scenic landscape query 3>"],\n'
-        '  "tts_script": "<energetic 14-16 second spoken voiceover script ending with subscribe CTA, plain text no symbols>",\n'
+        '  "tts_script": "<snappy 13-15 second spoken voiceover script (STRICTLY <=130 Korean chars or <=95 Chinese chars) ending with subscribe CTA, plain text no symbols>",\n'
         '  "engagement_question": "<1 short comment-bait question>",\n'
         '  "hashtags": ["#tag1", "#tag2", "#tag3", "#tag4"]\n'
         "}"

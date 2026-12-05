@@ -151,6 +151,23 @@ def _check_youtube_refresh(prefix: str) -> Dict[str, Any]:
     return {"status": "error", "http": resp.status_code}
 
 
+def _check_fb_page_token(prefix: str) -> Dict[str, Any]:
+    page_id = os.getenv(f"{prefix}_FB_PAGE_ID", "").strip()
+    token = os.getenv(f"{prefix}_FB_PAGE_ACCESS_TOKEN", "").strip()
+    if not (page_id and token):
+        return {"status": "skipped", "reason": "not_configured"}
+    resp = requests.get(
+        f"https://graph.facebook.com/v22.0/{page_id}",
+        params={"fields": "id,name", "access_token": token},
+        timeout=20,
+    )
+    if resp.status_code == 200 and resp.json().get("id"):
+        logger.info("%s_FB_PAGE_ACCESS_TOKEN verified healthy.", prefix)
+        return {"status": "healthy"}
+    logger.error("%s_FB_PAGE_ACCESS_TOKEN health check failed (HTTP %s).", prefix, resp.status_code)
+    return {"status": "error", "http": resp.status_code}
+
+
 def main() -> int:
     repo = os.getenv("GITHUB_REPOSITORY", "").strip()
     pat = os.getenv("GH_SECRETS_PAT", "").strip()
@@ -160,10 +177,12 @@ def main() -> int:
     for prefix in ("KR", "TW"):
         th_name = f"{prefix}_THREADS_ACCESS_TOKEN"
         ig_name = f"{prefix}_IG_ACCESS_TOKEN"
+        fb_name = f"{prefix}_FB_PAGE_ACCESS_TOKEN"
         yt_name = f"{prefix}_YOUTUBE_REFRESH_TOKEN"
 
         report[th_name] = _refresh_threads_token(th_name, os.getenv(th_name, "").strip(), repo, pat)
         report[ig_name] = _refresh_or_check_ig_token(ig_name, os.getenv(ig_name, "").strip(), repo, pat)
+        report[fb_name] = _check_fb_page_token(prefix)
         report[yt_name] = _check_youtube_refresh(prefix)
 
     for v in report.values():

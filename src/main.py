@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,6 +50,19 @@ logging.basicConfig(
 logger = logging.getLogger("100ptofly")
 
 
+def _has_any_configured_platform(creds, platforms: List[str]) -> bool:
+    """Return True if at least one targeted platform has credentials configured for this market."""
+    checks = {
+        "threads": bool(creds.threads_access_token),
+        "instagram": bool(creds.ig_access_token),
+        "facebook": bool(creds.fb_page_id and creds.fb_page_access_token),
+        "youtube": bool(creds.youtube_client_id and creds.youtube_client_secret and creds.youtube_refresh_token),
+        "tiktok": bool(creds.tiktok_access_token),
+        "x": bool(creds.x_api_key and creds.x_api_secret and creds.x_access_token and creds.x_access_token_secret),
+    }
+    return any(checks.get(p, False) for p in platforms)
+
+
 def run_market(
     market_code: str,
     *,
@@ -64,6 +78,10 @@ def run_market(
     market_creds = load_market_credentials(market_code)
     market_cfg = MARKETS[market_code]
     r2 = R2Uploader(shared)
+
+    if not dry_run and not _has_any_configured_platform(market_creds, platforms):
+        logger.info("[%s] No target platform credentials configured — skipping market cleanly.", market_code.upper())
+        return []
 
     logger.info(
         "=== Starting market [%s] %s (%s) | dry_run=%s demo=%s platforms=%s ===",
@@ -167,8 +185,8 @@ def run_market(
                 logger.exception("[%s] YouTube Shorts publish failed", market_code.upper())
                 results["youtube"] = {"status": "error", "error": str(exc)}
 
-        # 5. Sync bio_site/deals.json (includes exact YouTube Shorts URL for cross-platform traffic)
-        if not dry_run:
+        # 5. Optional Bio Site sync (disabled by default so TW & KR remain 100% isolated & zero github.io exposure)
+        if not dry_run and os.getenv("ENABLE_BIO_SITE_SYNC", "false").lower() == "true":
             sync_deals_json(
                 deal,
                 card_image_url=card_4x5_url,
@@ -289,6 +307,10 @@ def run_trend_market(
     market_creds = load_market_credentials(market_code)
     market_cfg = MARKETS[market_code]
     r2 = R2Uploader(shared)
+
+    if not dry_run and not _has_any_configured_platform(market_creds, platforms):
+        logger.info("[%s] No target platform credentials configured — skipping market cleanly.", market_code.upper())
+        return []
 
     logger.info(
         "=== Starting TREND mode [%s] %s (%s) | dry_run=%s demo=%s ===",

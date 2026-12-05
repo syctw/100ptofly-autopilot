@@ -181,6 +181,17 @@ class AutopilotTestSuite(unittest.TestCase):
             self.assertLessEqual(len(copy.threads_reply), 500)
             self.assertNotIn("http://", copy.x_text)
             self.assertNotIn("https://", copy.x_text)
+            # Zero github.io leakage anywhere in public copy (strict TW/KR isolation + direct monetization)
+            for field_text in (
+                copy.threads_main,
+                copy.threads_reply,
+                copy.instagram_caption,
+                copy.youtube_description,
+                copy.tiktok_caption,
+                copy.x_text,
+                copy.x_text_with_link,
+            ):
+                self.assertNotIn("github.io", field_text)
 
         with patch.dict(
             os.environ,
@@ -237,6 +248,16 @@ class AutopilotTestSuite(unittest.TestCase):
                 self.assertIn("https://youtube.com/shorts/demo123", copy.threads_reply)
                 self.assertLessEqual(len(copy.threads_reply), 500)
                 self.assertNotIn("https://", copy.x_text)
+                for field_text in (
+                    copy.threads_main,
+                    copy.threads_reply,
+                    copy.instagram_caption,
+                    copy.youtube_description,
+                    copy.tiktok_caption,
+                    copy.x_text,
+                    copy.x_text_with_link,
+                ):
+                    self.assertNotIn("github.io", field_text)
 
                 feed_card = render_trend_feed_card(
                     market_code=market,

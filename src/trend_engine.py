@@ -391,11 +391,13 @@ def build_trend_copy_bundle(
     *,
     youtube_url: str = "",
 ) -> PlatformCopyBundle:
-    """Build platform-native viral social copy for a TrendTopic, funneling traffic to YouTube Shorts."""
+    """Build viral social copy for a TrendTopic — 100% direct YouTube + affiliate monetization (ZERO github.io)."""
     cfg = MARKETS[topic.market]
     yt_target = youtube_url or cfg.youtube_channel_url
-    bio_url = f"{creds.bio_site_url.rstrip('/')}/?lang={topic.market}"
     tags_str = " ".join(topic.hashtags)
+
+    klook_qs = f"query=eSIM+airport+transfer" + (f"&aid={creds.klook_aid}" if creds.klook_aid else "")
+    klook_url = f"https://www.klook.com/{cfg.klook_lang}/search/result/?{klook_qs}"
 
     pts_lines = "\n".join(
         f"{i + 1}️⃣ {title}：{detail}" if topic.market == "tw" else f"{i + 1}️⃣ {title}: {detail}"
@@ -409,11 +411,11 @@ def build_trend_copy_bundle(
             f"{pts_lines}\n\n"
             f"💡 {topic.takeaway}\n\n"
             f"💬 {topic.engagement_question}\n"
-            f"🎬 15 秒語音整理短片已上 YouTube（{cfg.youtube_handle}），影片＋最新跳水機票連結放第一則留言 👇"
+            f"🎬 15 秒語音整理短片已上 YouTube（{cfg.youtube_handle}），影片直達連結放第一則留言 👇"
         )
         threads_reply = (
-            f"🎬 15秒重點整理（YouTube Shorts）：\n{yt_target}\n\n"
-            f"✈️ 順便看今天最新跳水國際機票：\n{bio_url}"
+            f"🎬 15秒重點影音整理（YouTube Shorts）：\n{yt_target}\n\n"
+            f"🎟️ 出國必備 eSIM / 機場接送優惠（Klook）：\n{klook_url}"
         )
         instagram_caption = (
             f"🚨 {topic.hook_headline}\n\n"
@@ -430,8 +432,8 @@ def build_trend_copy_bundle(
             f"🚨 {topic.hook_headline}\n\n"
             f"{pts_lines}\n\n"
             f"💡 {topic.takeaway}\n\n"
-            f"✈️ 今日最新國際線跳水機票清單：{bio_url}\n"
-            f"🔔 訂閱 {cfg.youtube_handle}，每天掌握出國新制與超值機票！\n\n"
+            f"🎟️ 出國必備 eSIM / 機場快線優惠：{klook_url}\n"
+            f"🔔 訂閱 {cfg.youtube_handle}，每天掌握出國新制與超值國際機票！\n\n"
             f"#Shorts {tags_str}"
         )
         tiktok_caption = f"🚨 {topic.hook_headline} 出國前必看！完整清單在 YouTube {cfg.youtube_handle} {tags_str}"
@@ -448,11 +450,11 @@ def build_trend_copy_bundle(
             f"{pts_lines}\n\n"
             f"💡 {topic.takeaway}\n\n"
             f"💬 {topic.engagement_question}\n"
-            f"🎬 15초 음성 브리핑은 유튜브 ({cfg.youtube_handle}) 바로가기 + 오늘의 초특가 항공권은 첫 번째 댓글 👇"
+            f"🎬 15초 음성 브리핑은 유튜브 ({cfg.youtube_handle}) 바로가기 → 링크는 첫 번째 댓글 👇"
         )
         threads_reply = (
             f"🎬 15초 핵심 정리 (유튜브 쇼츠 바로가기):\n{yt_target}\n\n"
-            f"✈️ 오늘 뜬 국제선 초특가 항공권 모음:\n{bio_url}"
+            f"🎟️ 출국 필수 유심·공항철도 특가 (클룩):\n{klook_url}"
         )
         instagram_caption = (
             f"🚨 {topic.hook_headline}\n\n"
@@ -469,8 +471,8 @@ def build_trend_copy_bundle(
             f"🚨 {topic.hook_headline}\n\n"
             f"{pts_lines}\n\n"
             f"💡 {topic.takeaway}\n\n"
-            f"✈️ 오늘 뜬 국제선 초특가 항공권 모음: {bio_url}\n"
-            f"🔔 {cfg.youtube_handle} 구독하고 매일 여행 꿀팁과 초특가 받아가세요!\n\n"
+            f"🎟️ 출국 필수 유심·공항픽업 특가: {klook_url}\n"
+            f"🔔 {cfg.youtube_handle} 구독하고 매일 여행 꿀팁과 국제선 초특가 받아가세요!\n\n"
             f"#Shorts {tags_str}"
         )
         tiktok_caption = f"🚨 {topic.hook_headline} 출국 전 필독! 유튜브 {cfg.youtube_handle} 구독 🔔 {tags_str}"

@@ -1,4 +1,4 @@
-"""Bilingual (zh-TW / ko-KR) viral copywriter with YouTube Shorts traffic funneling & TTS script."""
+"""Bilingual (zh-TW / ko-KR) viral copywriter — 100% direct monetization (YouTube + Affiliates only, ZERO github.io)."""
 
 from __future__ import annotations
 
@@ -10,16 +10,16 @@ from .fetcher import FlightDeal
 
 @dataclass(frozen=True)
 class PlatformCopyBundle:
-    threads_main: str  # Strictly NO links (avoids reach throttling; hooks -> YouTube + 1st reply)
-    threads_reply: str  # 1st reply <= 500 chars: YouTube Shorts URL + Bio Site + Agoda
-    instagram_caption: str  # High-converting viral caption driving viewers to YouTube + Bio link
+    threads_main: str  # Strictly NO links (protects reach; hooks -> YouTube + 1st reply)
+    threads_reply: str  # 1st reply <= 500 chars: YouTube Shorts URL + Direct Affiliate Links (NO github.io)
+    instagram_caption: str  # Viral caption funneling straight to YouTube Shorts
     youtube_title: str
-    youtube_description: str
+    youtube_description: str  # Direct clickable affiliate links ONLY (Aviasales / Agoda / Trip / Klook)
     youtube_tags: list[str]
     tiktok_caption: str
-    x_text: str  # Default NO link ($0.015 budget mode) with YouTube channel callout
+    x_text: str  # Default NO link ($0.015 budget mode) funneling to YouTube
     x_text_with_link: str
-    tts_script: str  # Fast-paced scroll-stopping Shorts voiceover
+    tts_script: str  # Snappy ~13-15s scroll-stopping Shorts voiceover
 
 
 def _short_date(iso_date: str) -> str:
@@ -47,13 +47,15 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"✈️ {cfg.brand_name} {deal.episode_label}\n"
             f"📅 {dep_short} – {ret_short}（{deal.nights}晚{deal.trip_days}天｜{pto_tag}）\n"
             f"🛫 {deal.airline_name}（{flight_type}）\n\n"
-            f"🎬 15 秒語音攻略短片已上 YouTube（搜 {cfg.youtube_handle}）\n"
-            f"👇 YouTube 影片＋同日期機票／飯店連結放第一則留言，手速慢就沒了！"
+            f"🎬 15 秒實景語音攻略短片已上 YouTube（搜 {cfg.youtube_handle}）\n"
+            f"👇 YouTube 影片＋同日期 Agoda / Trip.com / Klook 直達連結放第一則留言，手速慢就沒了！"
         )
 
         threads_reply = (
-            f"🎬 15秒語音攻略＋搶票重點（YouTube）：\n{yt_target}\n\n"
-            f"📌 {deal.episode_label} 同日期機票＋Agoda＋Trip＋Klook 一站直達：\n{deal.links['bio']}"
+            f"🎬 15秒影音攻略＋即時機票連結（YouTube）：\n{yt_target}\n\n"
+            f"🏨 Agoda 同日住宿：{deal.links['agoda']}\n"
+            f"🏨 Trip.com 飯店：{deal.links['trip']}\n"
+            f"🎟️ Klook 票券/eSIM：{deal.links['klook']}"
         )
 
         instagram_caption = (
@@ -64,9 +66,8 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"• 航線：{deal.origin_city}({deal.origin}) ➝ {deal.dest_city}({deal.destination}) {flight_type}\n"
             f"• 日期：{deal.depart_date} ~ {deal.return_date}（{deal.nights}晚{deal.trip_days}天）\n"
             f"• 航空：{deal.airline_name}\n\n"
-            f"🎬 想看每天第一手「15秒跳水機票語音快報」？\n"
-            f"👉 立刻去 YouTube 訂閱「{cfg.brand_name}」（搜 {cfg.youtube_handle}）開啟小鈴鐺 🔔\n"
-            f"🔗 同日期機票＋Agoda／Trip.com 飯店直達連結就在主頁 Bio！\n\n"
+            f"🎬 完整 15 秒實景語音攻略＋同日期機票／Agoda／Trip／Klook 訂票連結：\n"
+            f"👉 立刻去 YouTube 搜尋「{cfg.youtube_handle}」看最新 Shorts 資訊欄並開啟小鈴鐺 🔔\n\n"
             f"💬 留言「{deal.dest_city}」或標記那個欠你一趟出國的朋友👇\n\n"
             f"#特休的100種飛法 #便宜機票 #跳水機票 #{deal.dest_city}自由行 "
             f"#{deal.origin_city}出發 #出國省錢 #特休攻略"
@@ -82,8 +83,7 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"✈️ {deal.origin_city}({deal.origin}) → {deal.dest_city}({deal.destination}) {flight_type} {price_str}\n"
             f"📅 日期：{deal.depart_date} ~ {deal.return_date}（{pto_tag}）\n"
             f"💸 均價 {base_str} ➝ 現省 {save_str}（-{disc_int}%）\n\n"
-            f"👇 同日期機酒一站直達（手速搶票）：\n"
-            f"📌 全部整理頁：{deal.links['bio']}\n"
+            f"👇 同日期機酒直達搶票（手速慢就漲價）：\n"
             f"✈️ 即時機票比價：{deal.links['flight']}\n"
             f"🏨 Agoda 同日住宿：{deal.links['agoda']}\n"
             f"🏨 Trip.com 飯店：{deal.links['trip']}\n"
@@ -104,7 +104,7 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
 
         tiktok_caption = (
             f"🚨 {deal.episode_label} {deal.origin_city}飛{deal.dest_city} {price_str} (-{disc_int}%) ✈️ "
-            f"{pto_tag}！完整語音快報在 YouTube 搜 {cfg.youtube_handle}，同日機酒連結在 Bio 👆 "
+            f"{pto_tag}！完整影音＋訂票連結在 YouTube 搜 {cfg.youtube_handle} 🔔 "
             f"#特休的100種飛法 #便宜機票 #{deal.dest_city}"
         )
 
@@ -112,7 +112,7 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"🚨 {cfg.brand_name} {deal.episode_label} ✈️\n"
             f"{deal.origin_city}({deal.origin})→{deal.dest_city}({deal.destination}) {flight_type} {price_str} (-{disc_int}%)\n"
             f"📅 {dep_short}~{ret_short}｜{pto_tag}｜省 {save_str}\n"
-            f"🎬 完整15秒攻略看 YouTube {cfg.youtube_handle}｜同日機酒連結見主頁 Bio 👆\n"
+            f"🎬 完整15秒攻略＋訂票連結看 YouTube {cfg.youtube_handle} 👆\n"
             f"#便宜機票 #{deal.dest_city}"
         )
 
@@ -126,7 +126,6 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
         )
 
     else:
-        # Korean market (kr) — 연차 쓰는 100가지 비행 (@100ptofly.kr / YouTube @100ptofly_kr)
         flight_type = "직항 왕복" if deal.is_direct else "1회 경유 왕복"
         pto_tag = f"연차 {deal.pto_days}일로 {deal.nights}박 {deal.trip_days}일"
         price_man = round(deal.price / 10000)
@@ -138,13 +137,15 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"🎫 {cfg.brand_name} {deal.episode_label}\n"
             f"📅 {dep_short} – {ret_short} ({pto_tag})\n"
             f"🛫 {deal.airline_name} ({flight_type})\n\n"
-            f"🎬 15초 음성 브리핑은 유튜브 '{cfg.brand_name}' ({cfg.youtube_handle}) 에서 바로 보기!\n"
-            f"👇 유튜브 쇼츠 + 같은 날짜 항공권·숙소 링크는 첫 번째 댓글에 남겨뒀어요!"
+            f"🎬 15초 현지 실경 음성 브리핑은 유튜브 '{cfg.brand_name}' ({cfg.youtube_handle})!\n"
+            f"👇 유튜브 쇼츠 + 아고다·트립닷컴·클룩 바로 예약 링크는 첫 번째 댓글에 남겨뒀어요!"
         )
 
         threads_reply = (
-            f"🎬 15초 특가 브리핑 (유튜브 쇼츠 바로가기):\n{yt_target}\n\n"
-            f"📌 {deal.episode_label} 동일 일정 항공권·아고다·트립닷컴·클룩:\n{deal.links['bio']}"
+            f"🎬 15초 특가 브리핑 + 항공권 링크 (유튜브 쇼츠):\n{yt_target}\n\n"
+            f"🏨 아고다 동일 일정: {deal.links['agoda']}\n"
+            f"🏨 트립닷컴 호텔: {deal.links['trip']}\n"
+            f"🎟️ 클룩 투어·유심: {deal.links['klook']}"
         )
 
         instagram_caption = (
@@ -155,9 +156,8 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"• 노선: {deal.origin_city}({deal.origin}) ➝ {deal.dest_city}({deal.destination}) {flight_type}\n"
             f"• 일정: {deal.depart_date} ~ {deal.return_date} ({deal.nights}박 {deal.trip_days}일)\n"
             f"• 항공사: {deal.airline_name}\n\n"
-            f"🎬 매일 가장 먼저 뜨는 국제선 초특가 15초 쇼츠!\n"
-            f"👉 유튜브에서 '{cfg.brand_name}' ({cfg.youtube_handle}) 구독 + 알림 설정해두세요 🔔\n"
-            f"🔗 같은 날짜 항공권·아고다·트립닷컴 예약 링크는 프로필 링크에 정리 완료!\n\n"
+            f"🎬 15초 현지 브리핑 + 항공권·아고다·트립닷컴·클룩 바로 예약 링크:\n"
+            f"👉 유튜브에서 '{cfg.youtube_handle}' 검색 후 최신 쇼츠 설명란 확인 + 구독 🔔\n\n"
             f"💬 같이 떠날 친구 태그하거나 댓글에 '{deal.dest_city}' 남겨보세요 👇\n\n"
             f"#연차쓰는100가지비행 #특가항공권 #해외여행특가 #{deal.dest_city}여행 "
             f"#{deal.origin_city}출발 #직장인연차 #항공권꿀팁"
@@ -173,8 +173,7 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"✈️ {deal.origin_city}({deal.origin}) → {deal.dest_city}({deal.destination}) {flight_type} {price_str}\n"
             f"📅 일정: {deal.depart_date} ~ {deal.return_date} ({pto_tag})\n"
             f"💸 평소 {base_str} 대비 {save_str} 절약 (-{disc_int}%)\n\n"
-            f"👇 같은 날짜 항공권 + 숙소 한 번에 예약:\n"
-            f"📌 전체 특가 모음: {deal.links['bio']}\n"
+            f"👇 같은 날짜 항공권 + 숙소 바로 예약:\n"
             f"✈️ 실시간 항공권: {deal.links['flight']}\n"
             f"🏨 아고다 동일 일정 숙소: {deal.links['agoda']}\n"
             f"🏨 트립닷컴 호텔: {deal.links['trip']}\n"
@@ -195,7 +194,7 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
 
         tiktok_caption = (
             f"🚨 {deal.episode_label} {deal.origin_city}→{deal.dest_city} 왕복 {price_str} (-{disc_int}%) ✈️ "
-            f"{pto_tag}! 매일 초특가 알림은 유튜브 {cfg.youtube_handle} 구독 🔔 링크는 프로필 👆 "
+            f"{pto_tag}! 예약 링크 & 매일 초특가 알림은 유튜브 {cfg.youtube_handle} 구독 🔔 "
             f"#연차쓰는100가지비행 #특가항공권 #{deal.dest_city}여행"
         )
 
@@ -203,7 +202,7 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"🚨 {cfg.brand_name} {deal.episode_label} ✈️\n"
             f"{deal.origin_city}({deal.origin})→{deal.dest_city}({deal.destination}) {flight_type} {price_str} (-{disc_int}%)\n"
             f"📅 {dep_short}~{ret_short} | {pto_tag} | {save_str} 절약\n"
-            f"🎬 15초 특가 브리핑은 유튜브 {cfg.youtube_handle} 구독! 예약 링크는 프로필 👆\n"
+            f"🎬 15초 브리핑 + 예약 링크는 유튜브 {cfg.youtube_handle} 구독! 👆\n"
             f"#특가항공권 #{deal.dest_city}여행"
         )
 

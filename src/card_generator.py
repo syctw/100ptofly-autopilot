@@ -397,9 +397,9 @@ def _render_boarding_pass(deal: FlightDeal, width: int, height: int, out_path: P
     _draw_centered_text(draw, mid_cx, bc_y + bc_h + 14, code_line, f_small, ink_muted)
 
     cta_text = (
-        "簡介 Bio 連結一鍵領取同日機票＋飯店＋行程"
+        f"YouTube 搜 {cfg.youtube_handle} 看影音攻略＋直達訂票"
         if deal.market == "tw"
-        else "프로필 링크에서 같은 날짜 항공권·숙소 한 번에 예약"
+        else f"유튜브 {cfg.youtube_handle} 에서 영상 브리핑 + 바로 예약"
     )
     _draw_centered_text(draw, mid_cx, bc_y + bc_h + (52 if not is_tall else 64), cta_text, f_cta, accent)
 

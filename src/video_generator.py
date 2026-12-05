@@ -328,7 +328,7 @@ def _build_subtitle_beats(deal: FlightDeal) -> List[str]:
     return [
         f"{deal.origin_city}→{deal.dest_city} {price_str} (-{disc_int}%)",
         f"{deal.depart_date[5:]}~{deal.return_date[5:]} | 연차 {deal.pto_days}일·{deal.nights}박{deal.trip_days}일",
-        f"구독 {MARKETS['kr'].youtube_handle} · 링크는 설명란!",
+        f"구독 {MARKETS['kr'].youtube_handle} · 링크는 댓글·설명란!",
     ]
 
 

@@ -16,6 +16,42 @@ logger = logging.getLogger(__name__)
 
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 YT_UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
+YT_COMMENT_URL = "https://www.googleapis.com/youtube/v3/commentThreads"
+
+
+def _post_first_comment(access_token: str, video_id: str, comment_text: str) -> Optional[str]:
+    """Post an affiliate link 1st comment on the uploaded YouTube Short (requires youtube.force-ssl scope)."""
+    if not comment_text.strip():
+        return None
+    resp = requests.post(
+        YT_COMMENT_URL,
+        params={"part": "snippet"},
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json; charset=UTF-8",
+        },
+        json={
+            "snippet": {
+                "videoId": video_id,
+                "topLevelComment": {
+                    "snippet": {
+                        "textOriginal": comment_text,
+                    }
+                },
+            }
+        },
+        timeout=25,
+    )
+    if resp.status_code in (200, 201):
+        cid = str(resp.json().get("id", ""))
+        logger.info("Posted YouTube Shorts 1st affiliate comment: comment_id=%s", cid)
+        return cid
+    logger.warning(
+        "YouTube 1st comment skipped (HTTP %s — grant 'youtube.force-ssl' scope to enable): %s",
+        resp.status_code,
+        resp.text[:220],
+    )
+    return None
 
 
 def _exchange_refresh_token(client_id: str, client_secret: str, refresh_token: str) -> str:
@@ -110,9 +146,12 @@ def publish_youtube_shorts(
     video_id = str(put_json["id"])
     shorts_url = f"https://youtube.com/shorts/{video_id}"
     logger.info("[%s] YouTube Shorts published (public): %s", creds.market.upper(), shorts_url)
+
+    comment_id = _post_first_comment(access_token, video_id, getattr(copy, "youtube_comment", ""))
     return {
         "status": "published",
         "video_id": video_id,
         "url": shorts_url,
         "privacy": "public",
+        "comment_id": comment_id,
     }

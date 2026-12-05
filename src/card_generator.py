@@ -588,11 +588,11 @@ def render_video_cta_overlay(
 
     if deal.market == "tw":
         headline = "每天第一手國際線跳水機票"
-        subline = "同日期機票＋飯店連結都在下方資訊欄 ↓"
+        subline = "同日期訂票連結在留言區與資訊欄 ↓"
         yt_btn = f"▶ 訂閱 YouTube  {cfg.youtube_handle}"
     else:
         headline = "매일 국제선 초특가 자동 알림"
-        subline = "동일 일정 항공권·숙소 링크는 아래 설명란 ↓"
+        subline = "바로 예약 링크는 댓글 · 설명란 확인 ↓"
         yt_btn = f"▶ 유튜브 구독  {cfg.youtube_handle}"
 
     # Sleek frosted outro card in lower half so landmark photo shines above

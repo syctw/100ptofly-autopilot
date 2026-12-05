@@ -438,9 +438,16 @@ def build_trend_copy_bundle(
             f"🚨 {topic.hook_headline}\n\n"
             f"{pts_lines}\n\n"
             f"💡 {topic.takeaway}\n\n"
-            f"🎟️ 出國必備 eSIM / 機場快線優惠：{klook_url}\n"
+            f"🏨🎟️ Klook 住宿・機場快線・票券：{klook_url}\n"
+            f"📶 出國必備 eSIM (Airalo)：{airalo_url}\n"
             f"🔔 訂閱 {cfg.youtube_handle}，每天掌握出國新制與超值國際機票！\n\n"
             f"#Shorts {tags_str}"
+        )
+        youtube_comment = (
+            f"✈️ 出國必備優惠連結整理：\n"
+            f"🏨🎟️ Klook 住宿・門票：{klook_url}\n"
+            f"📶 Airalo eSIM 12% 優惠：{airalo_url}\n\n"
+            f"💬 {topic.engagement_question}"
         )
         tiktok_caption = f"🚨 {topic.hook_headline} 出國前必看！完整清單在 YouTube {cfg.youtube_handle} {tags_str}"
         x_text = (
@@ -478,9 +485,16 @@ def build_trend_copy_bundle(
             f"🚨 {topic.hook_headline}\n\n"
             f"{pts_lines}\n\n"
             f"💡 {topic.takeaway}\n\n"
-            f"🎟️ 출국 필수 유심·공항픽업 특가: {klook_url}\n"
+            f"🏨🎟️ 클룩(Klook) 숙소·투어·교통 특가: {klook_url}\n"
+            f"📶 해외여행 필수 eSIM (Airalo): {airalo_url}\n"
             f"🔔 {cfg.youtube_handle} 구독하고 매일 여행 꿀팁과 국제선 초특가 받아가세요!\n\n"
             f"#Shorts {tags_str}"
+        )
+        youtube_comment = (
+            f"✈️ 출국 전 필수 할인 링크 모음:\n"
+            f"🏨🎟️ 클룩(Klook) 숙소·투어 특가: {klook_url}\n"
+            f"📶 해외 필수 eSIM (Airalo): {airalo_url}\n\n"
+            f"💬 {topic.engagement_question}"
         )
         tiktok_caption = f"🚨 {topic.hook_headline} 출국 전 필독! 유튜브 {cfg.youtube_handle} 구독 🔔 {tags_str}"
         x_text = (
@@ -496,6 +510,7 @@ def build_trend_copy_bundle(
         instagram_caption=instagram_caption,
         youtube_title=youtube_title,
         youtube_description=youtube_description,
+        youtube_comment=youtube_comment,
         youtube_tags=[h.lstrip("#") for h in topic.hashtags] + ["Shorts"],
         tiktok_caption=tiktok_caption,
         x_text=x_text,

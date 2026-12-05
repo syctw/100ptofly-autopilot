@@ -191,11 +191,13 @@ class AutopilotTestSuite(unittest.TestCase):
                 copy.threads_reply,
                 copy.instagram_caption,
                 copy.youtube_description,
+                copy.youtube_comment,
                 copy.tiktok_caption,
                 copy.x_text,
                 copy.x_text_with_link,
             ):
                 self.assertNotIn("github.io", field_text)
+            self.assertIn("https://", copy.youtube_comment)
 
         with patch.dict(
             os.environ,

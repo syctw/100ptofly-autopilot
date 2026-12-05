@@ -1,12 +1,14 @@
-"""Upgraded 3-scene 9:16 Short Video pipeline:
+"""Upgraded 4-scene 9:16 Travel Vlog Short Video pipeline:
 
 - Multi-engine voiceover: ElevenLabs -> OpenAI gpt-4o-mini-tts -> Lively edge-tts (fallback)
-- Optional live destination portrait video via free Pexels API (PEXELS_API_KEY)
-- 3 fast-paced scenes with smooth xfade transitions:
-    1) 0 ~ 3.0s: High-impact Price Shock Hook (over live Pexels city video or kinetic slide)
-    2) 3.0 ~ end-3.0s: Animated 9:16 Boarding Pass + Burned-in Bold CJK Subtitles + Top Progress Bar
-    3) last 3.0s: YouTube Subscribe & Booking CTA End-Card
-- Automatic royalty-free BGM mixing from `assets/bgm/` with voice clarity ducking & fades.
+- Fetches 3 DISTINCT bright HD destination landmark photos via zero-key Wikimedia Commons API
+  (or live vertical travel video via Pexels API if PEXELS_API_KEY is configured)
+- 4 vivid fast-paced scenes with smooth xfade transitions (~14-16s total):
+    1) Scene 1 (0 ~ 3.6s): Full-bleed Destination Landmark Photo #1 + Floating Price Shock Hook
+    2) Scene 2 (3.6 ~ 7.4s): Full-bleed Destination Landmark Photo #2 + Floating PTO & Dates Glass Card
+    3) Scene 3 (7.4 ~ 11.4s): Crisp 9:16 Boarding Pass Reveal (Ken Burns zoom)
+    4) Scene 4 (last ~3.2s): Full-bleed Destination Landmark Photo #3 + Red YouTube Subscribe CTA
+- Burned-in bold CJK subtitles + top golden progress bar + royalty-free Chill-Pop BGM mix.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from .card_generator import (
     render_subtitle_banner,
     render_video_cta_overlay,
     render_video_hook_overlay,
+    render_video_scenery_info_slide,
 )
 from .config import DESTINATIONS, MARKETS, OUTPUT_DIR, PROJECT_ROOT, SharedCredentials, format_price
 from .fetcher import FlightDeal
@@ -33,11 +36,66 @@ logger = logging.getLogger(__name__)
 
 BGM_DIR = PROJECT_ROOT / "assets" / "bgm"
 
+LANDMARK_QUERIES = {
+    "TYO": ["Tokyo Shibuya Crossing night", "Tokyo Tower night", "Sensoji Temple Tokyo"],
+    "NRT": ["Tokyo Tower night", "Shibuya Crossing Tokyo", "Mount Fuji Tokyo"],
+    "HND": ["Tokyo Rainbow Bridge night", "Shibuya Tokyo night", "Sensoji Temple"],
+    "OSA": ["Osaka Dotonbori night", "Osaka Castle cherry blossom", "Shinsekai Osaka night"],
+    "KIX": ["Osaka Dotonbori night", "Osaka Castle", "Namba Osaka night"],
+    "FUK": ["Fukuoka Nakasu night", "Fukuoka Tower", "Ohori Park Fukuoka"],
+    "OKA": ["Okinawa emerald beach", "Shuri Castle Okinawa", "Kouri Island Okinawa"],
+    "CTS": ["Sapporo Odori Park", "Otaru Canal night", "Sapporo Clock Tower"],
+    "SPK": ["Sapporo Odori Park", "Otaru Canal night", "Sapporo snow"],
+    "NGO": ["Nagoya Castle", "Oasis 21 Nagoya night", "Nagoya skyline"],
+    "SDJ": ["Sendai city night", "Matsushima Bay Japan"],
+    "TAK": ["Ritsurin Garden Takamatsu", "Seto Inland Sea"],
+    "TPE": ["Taipei 101 skyline night", "Jiufen night Taiwan", "Chiang Kai-shek Memorial Hall"],
+    "KHH": ["Kaohsiung Dragon and Tiger Pagodas", "Kaohsiung skyline night"],
+    "BJS": ["Forbidden City Beijing", "Temple of Heaven Beijing", "Great Wall of China sunset"],
+    "PEK": ["Forbidden City Beijing", "Temple of Heaven Beijing", "Beijing CBD skyline night"],
+    "PKX": ["Forbidden City Beijing", "Temple of Heaven Beijing", "Beijing skyline night"],
+    "SHA": ["Shanghai Bund skyline night", "Yu Garden Shanghai", "Pudong Shanghai night"],
+    "PVG": ["Shanghai Bund skyline night", "Pudong skyline night", "Yu Garden Shanghai"],
+    "TAO": ["Qingdao skyline beach", "Zhanqiao Pier Qingdao"],
+    "CAN": ["Canton Tower Guangzhou night", "Guangzhou skyline night"],
+    "DLC": ["Dalian skyline night", "Xinghai Square Dalian"],
+    "SZX": ["Shenzhen skyline night", "Shenzhen Bay"],
+    "BKK": ["Wat Arun Bangkok sunset", "Bangkok skyline night", "Grand Palace Bangkok"],
+    "DMK": ["Wat Arun Bangkok sunset", "Bangkok night market", "Bangkok skyline"],
+    "CNX": ["Wat Phra That Doi Suthep Chiang Mai", "Chiang Mai lantern night"],
+    "HKT": ["Phuket beach Thailand sunset", "Phi Phi Islands beach"],
+    "DAD": ["Da Nang Dragon Bridge night", "Golden Bridge Ba Na Hills", "My Khe Beach Da Nang"],
+    "SGN": ["Ho Chi Minh City skyline night", "Notre-Dame Cathedral Saigon"],
+    "HAN": ["Hoan Kiem Lake Hanoi night", "Ha Long Bay Vietnam"],
+    "CXR": ["Nha Trang beach Vietnam", "Vinpearl Nha Trang"],
+    "PQC": ["Phu Quoc sunset beach", "Phu Quoc island Vietnam"],
+    "HKG": ["Victoria Harbour Hong Kong night", "Victoria Peak Hong Kong"],
+    "MFM": ["Ruins of Saint Paul Macau", "Macau skyline night"],
+    "SIN": ["Marina Bay Sands Singapore night", "Gardens by the Bay Singapore night"],
+    "KUL": ["Petronas Twin Towers night", "Batu Caves Kuala Lumpur"],
+    "BKI": ["Kota Kinabalu sunset beach", "Mount Kinabalu Sabah"],
+    "CEB": ["Cebu island turquoise beach", "Kawasan Falls Cebu"],
+    "MNL": ["Manila Bay sunset", "Bonifacio Global City Manila"],
+    "DPS": ["Tanah Lot Bali sunset", "Ubud rice terrace Bali", "Uluwatu Temple Bali"],
+    "GUM": ["Tumon Bay Guam beach", "Two Lovers Point Guam"],
+    "SYD": ["Sydney Opera House night", "Bondi Beach Sydney"],
+    "LAX": ["Santa Monica Pier sunset", "Hollywood Sign Los Angeles"],
+    "CDG": ["Eiffel Tower Paris night", "Louvre Paris sunset"],
+}
+
+BAD_TITLE_WORDS = (
+    "map", "flag", "logo", "seal", "coat", "chart", "diagram", "plan",
+    "emblem", "blank", "locator", "icon", "signature", "route", "metro",
+    "station_map", "timetable", "schema", "graph", "symbol",
+    "painting", "print", "ukiyo", "woodblock", "hiroshige", "hokusai",
+    "sketch", "drawing", "illustration", "met_dp", "lacma", "engraving",
+)
+
 
 async def _synthesize_edge_tts_async(text: str, voice: str, mp3_path: Path) -> Path:
     import edge_tts
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+12%")
+    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+14%")
     await communicate.save(str(mp3_path))
     return mp3_path
 
@@ -68,7 +126,6 @@ def _synthesize_elevenlabs(text: str, api_key: str, voice_id: str, mp3_path: Pat
             mp3_path.write_bytes(resp.content)
             logger.info("Synthesized voiceover via ElevenLabs (%d bytes)", len(resp.content))
             return True
-        logger.warning("ElevenLabs TTS HTTP %s: %s", resp.status_code, resp.text[:200])
     except Exception as exc:
         logger.warning("ElevenLabs TTS failed: %s", exc)
     return False
@@ -102,7 +159,6 @@ def _synthesize_openai_tts(text: str, api_key: str, market_code: str, mp3_path: 
             mp3_path.write_bytes(resp.content)
             logger.info("Synthesized voiceover via OpenAI gpt-4o-mini-tts (%d bytes)", len(resp.content))
             return True
-        logger.warning("OpenAI TTS HTTP %s: %s", resp.status_code, resp.text[:200])
     except Exception as exc:
         logger.warning("OpenAI TTS failed: %s", exc)
     return False
@@ -114,14 +170,11 @@ def _synthesize_voiceover(
     mp3_path: Path,
     creds: Optional[SharedCredentials] = None,
 ) -> bool:
-    """Synthesize voiceover with priority: ElevenLabs -> OpenAI TTS -> lively edge-tts."""
     cfg = MARKETS[market_code]
-
     if creds and creds.elevenlabs_api_key:
         voice_id = creds.elevenlabs_voice_id_kr if market_code == "kr" else creds.elevenlabs_voice_id_tw
         if _synthesize_elevenlabs(text, creds.elevenlabs_api_key, voice_id, mp3_path):
             return True
-
     if creds and creds.openai_api_key:
         if _synthesize_openai_tts(text, creds.openai_api_key, market_code, mp3_path):
             return True
@@ -142,115 +195,75 @@ def _synthesize_voiceover(
     return False
 
 
-def _fetch_pexels_portrait_video(deal: FlightDeal, api_key: str, dest_mp4: Path) -> Optional[Path]:
-    """Fetch a free HD vertical destination travel video from Pexels API."""
-    if not api_key:
-        return None
-    dest_info = DESTINATIONS.get(deal.destination.upper())
-    city_en = dest_info.en if dest_info else deal.destination.upper()
-
-    for query in (f"{city_en} city travel", f"{city_en} street", "airplane window clouds travel"):
-        try:
-            resp = requests.get(
-                "https://api.pexels.com/videos/search",
-                headers={"Authorization": api_key},
-                params={"query": query, "orientation": "portrait", "per_page": 6, "size": "medium"},
-                timeout=20,
-            )
-            if resp.status_code != 200:
-                continue
-            videos = resp.json().get("videos", [])
-            for vid in videos:
-                files = vid.get("video_files", [])
-                # Prefer portrait MP4 around 720p-1080p
-                mp4s = [
-                    f for f in files
-                    if f.get("file_type") == "video/mp4" and (f.get("height") or 0) >= (f.get("width") or 0)
-                ]
-                mp4s.sort(key=lambda f: abs((f.get("width") or 0) - 720))
-                if not mp4s:
-                    continue
-                dl = requests.get(mp4s[0]["link"], timeout=40)
-                if dl.status_code == 200 and len(dl.content) > 50_000:
-                    dest_mp4.write_bytes(dl.content)
-                    logger.info("Downloaded Pexels portrait travel clip (%s, %.2f MB)", query, len(dl.content) / 1e6)
-                    return dest_mp4
-        except Exception as exc:
-            logger.warning("Pexels lookup (%s) failed: %s", query, exc)
-    return None
-
-
-LANDMARK_QUERIES = {
-    "TYO": "Tokyo Shibuya night", "NRT": "Tokyo Tower night", "HND": "Tokyo Sensoji night",
-    "OSA": "Osaka Dotonbori night", "KIX": "Osaka Dotonbori night",
-    "FUK": "Fukuoka Nakasu night", "OKA": "Okinawa beach ocean", "CTS": "Sapporo snow city", "SPK": "Sapporo night",
-    "NGO": "Nagoya Castle Japan", "SDJ": "Sendai Japan", "TAK": "Takamatsu Japan",
-    "TPE": "Taipei 101 skyline night", "KHH": "Kaohsiung skyline",
-    "BKK": "Bangkok Wat Arun sunset", "DMK": "Bangkok skyline night", "CNX": "Chiang Mai temple", "HKT": "Phuket beach Thailand",
-    "DAD": "Da Nang Dragon Bridge", "SGN": "Ho Chi Minh City skyline", "HAN": "Hanoi Old Quarter", "CXR": "Nha Trang beach", "PQC": "Phu Quoc sunset",
-    "HKG": "Hong Kong Victoria Harbour night", "MFM": "Macau skyline night",
-    "SIN": "Singapore Marina Bay Sands night", "KUL": "Kuala Lumpur Petronas Towers night", "BKI": "Kota Kinabalu sunset",
-    "CEB": "Cebu beach Philippines", "MNL": "Manila skyline", "DPS": "Bali temple sunset",
-    "GUM": "Guam Tumon beach", "SYD": "Sydney Opera House sunset", "LAX": "Los Angeles sunset", "CDG": "Paris Eiffel Tower night",
-}
-
-
-def _fetch_wikimedia_landmark_photo(deal: FlightDeal, dest_jpg: Path) -> Optional[Path]:
-    """Zero-API-key free CC-licensed landmark photo fetcher via Wikimedia Commons API."""
+def _fetch_wikimedia_landmark_photos(deal: FlightDeal, out_dir: Path, slug: str, count: int = 3) -> List[Path]:
+    """Download up to `count` distinct real HD destination photographs from Wikimedia Commons (zero API key)."""
     dest_code = deal.destination.upper()
     dest_info = DESTINATIONS.get(dest_code)
     city_en = dest_info.en if dest_info else dest_code
-    query = LANDMARK_QUERIES.get(dest_code, f"{city_en} skyline")
+    queries = LANDMARK_QUERIES.get(dest_code, [f"{city_en} skyline night", f"{city_en} landmark", f"{city_en} tourism"])
 
     headers = {"User-Agent": "100ptofly-autopilot/1.0 (https://github.com/syctw/100ptofly-autopilot)"}
-    try:
-        resp = requests.get(
-            "https://commons.wikimedia.org/w/api.php",
-            headers=headers,
-            params={
-                "action": "query",
-                "format": "json",
-                "generator": "search",
-                "gsrsearch": f"{query} filetype:bitmap",
-                "gsrnamespace": 6,
-                "gsrlimit": 6,
-                "prop": "imageinfo",
-                "iiprop": "url|size|mime",
-                "iiurlwidth": 1440,
-            },
-            timeout=18,
-        )
-        if resp.status_code != 200:
-            return None
-        pages = resp.json().get("query", {}).get("pages", {})
-        candidates = []
-        for p in pages.values():
-            ii_list = p.get("imageinfo") or []
-            if not ii_list:
-                continue
-            ii = ii_list[0]
-            mime = str(ii.get("mime", ""))
-            if mime not in ("image/jpeg", "image/png"):
-                continue
-            w = int(ii.get("width") or 0)
-            h = int(ii.get("height") or 0)
-            img_url = ii.get("thumburl") or ii.get("url")
-            if not img_url or w < 800 or h < 600:
-                continue
-            # Prefer portrait or high-res photos
-            portrait_bonus = 1 if h >= w else 0
-            candidates.append((portrait_bonus, h * w, img_url))
+    saved: List[Path] = []
+    used_urls: set[str] = set()
 
-        candidates.sort(reverse=True)
-        for _, _, img_url in candidates[:3]:
-            dl = requests.get(img_url, headers=headers, timeout=25)
-            if dl.status_code == 200 and len(dl.content) > 40_000:
-                dest_jpg.write_bytes(dl.content)
-                logger.info("Downloaded Wikimedia landmark photo (%s, %.1f KB)", query, len(dl.content) / 1024)
-                return dest_jpg
-    except Exception as exc:
-        logger.warning("Wikimedia landmark photo lookup (%s) failed: %s", query, exc)
-    return None
+    for q in queries:
+        if len(saved) >= count:
+            break
+        try:
+            resp = requests.get(
+                "https://commons.wikimedia.org/w/api.php",
+                headers=headers,
+                params={
+                    "action": "query",
+                    "format": "json",
+                    "generator": "search",
+                    "gsrsearch": f"{q} filetype:bitmap",
+                    "gsrnamespace": 6,
+                    "gsrlimit": 8,
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime",
+                    "iiurlwidth": 1440,
+                },
+                timeout=18,
+            )
+            if resp.status_code != 200:
+                continue
+            pages = resp.json().get("query", {}).get("pages", {})
+            candidates = []
+            for p in pages.values():
+                title_lower = str(p.get("title", "")).lower()
+                if any(bad in title_lower for bad in BAD_TITLE_WORDS):
+                    continue
+                ii_list = p.get("imageinfo") or []
+                if not ii_list:
+                    continue
+                ii = ii_list[0]
+                if ii.get("mime") != "image/jpeg":
+                    continue
+                w = int(ii.get("width") or 0)
+                h = int(ii.get("height") or 0)
+                img_url = ii.get("thumburl") or ii.get("url")
+                if not img_url or img_url in used_urls or w < 900 or h < 650:
+                    continue
+                portrait_bonus = 1 if h >= w else 0
+                candidates.append((portrait_bonus, h * w, img_url, title_lower))
+
+            candidates.sort(reverse=True)
+            for _, _, img_url, title_lower in candidates[:2]:
+                if len(saved) >= count:
+                    break
+                dl = requests.get(img_url, headers=headers, timeout=25)
+                if dl.status_code == 200 and len(dl.content) > 55_000:
+                    out_file = out_dir / f"{slug}_scenery_{len(saved) + 1}.jpg"
+                    out_file.write_bytes(dl.content)
+                    saved.append(out_file)
+                    used_urls.add(img_url)
+                    logger.info("Downloaded Wikimedia photo #%d (%s -> %s, %.1f KB)", len(saved), q, title_lower[:45], len(dl.content) / 1024)
+                    break
+        except Exception as exc:
+            logger.warning("Wikimedia photo lookup (%s) failed: %s", q, exc)
+
+    return saved
 
 
 def _pick_bgm_track(seed_text: str) -> Optional[Path]:
@@ -269,7 +282,7 @@ def _pick_bgm_track(seed_text: str) -> Optional[Path]:
 def _probe_audio_duration(audio_path: Path) -> float:
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
-        return 13.0
+        return 13.5
     try:
         out = subprocess.check_output(
             [
@@ -285,9 +298,9 @@ def _probe_audio_duration(audio_path: Path) -> float:
             text=True,
             timeout=15,
         ).strip()
-        return max(9.0, min(float(out), 50.0))
+        return max(11.0, min(float(out), 35.0))
     except Exception:
-        return 13.0
+        return 13.5
 
 
 def _build_subtitle_beats(deal: FlightDeal) -> List[str]:
@@ -313,7 +326,7 @@ def generate_short_video(
     output_dir: Path = OUTPUT_DIR,
     creds: Optional[SharedCredentials] = None,
 ) -> Optional[Path]:
-    """Generate an upbeat 3-scene 9:16 1080x1920 MP4 Short with voiceover, BGM, and kinetic subtitles."""
+    """Generate a vibrant 4-scene 9:16 1080x1920 Travel Short with real landmark photos, BGM & subtitles."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         logger.warning("ffmpeg not found in PATH — skipping short video generation.")
@@ -325,70 +338,56 @@ def generate_short_video(
 
     audio_path = market_out / f"{slug}_voice.mp3"
     video_path = market_out / f"{slug}_short.mp4"
-    pexels_raw = market_out / f"{slug}_pexels.mp4"
 
-    # 1. Synthesize voiceover (ElevenLabs -> OpenAI -> lively edge-tts)
+    # 1. Synthesize voiceover
     has_voice = _synthesize_voiceover(tts_script, deal.market, audio_path, creds=creds)
-    voice_dur = _probe_audio_duration(audio_path) if has_voice else 12.0
-    total_dur = max(11.0, voice_dur + 1.0)
+    voice_dur = _probe_audio_duration(audio_path) if has_voice else 13.0
+    total_dur = max(13.0, voice_dur + 0.9)
 
-    # 2. Fetch optional live Pexels portrait travel clip, or zero-key Wikimedia landmark photo
-    pexels_clip = _fetch_pexels_portrait_video(
-        deal, creds.pexels_api_key if creds else "", pexels_raw
-    )
-    use_live_bg = pexels_clip is not None
-    landmark_photo: Optional[Path] = None
-    if not use_live_bg:
-        landmark_photo = _fetch_wikimedia_landmark_photo(deal, market_out / f"{slug}_landmark.jpg")
+    # 2. Download up to 3 distinct real HD destination landmark photos (zero API key!)
+    photos = _fetch_wikimedia_landmark_photos(deal, market_out, slug, count=3)
+    p1 = photos[0] if len(photos) >= 1 else None
+    p2 = photos[1] if len(photos) >= 2 else p1
+    p3 = photos[2] if len(photos) >= 3 else p1
 
-    # 3. Render 3-scene visual assets + 3 kinetic subtitle PNGs
-    hook_path = render_video_hook_overlay(
-        deal,
-        market_out / f"{slug}_hook.{'png' if use_live_bg else 'jpg'}",
-        transparent_bg=use_live_bg,
-        bg_photo_path=landmark_photo,
+    # 3. Render 4 vivid scenes + 3 kinetic subtitle PNGs
+    scene1_path = render_video_hook_overlay(
+        deal, market_out / f"{slug}_scene1_hook.jpg", transparent_bg=False, bg_photo_path=p1
     )
-    cta_path = render_video_cta_overlay(
-        deal,
-        market_out / f"{slug}_cta.{'png' if use_live_bg else 'jpg'}",
-        transparent_bg=use_live_bg,
-        bg_photo_path=landmark_photo,
+    scene2_path = render_video_scenery_info_slide(
+        deal, market_out / f"{slug}_scene2_scenery.jpg", bg_photo_path=p2
     )
+    scene3_path = card_9x16_path  # Crisp boarding pass reveal
+    scene4_path = render_video_cta_overlay(
+        deal, market_out / f"{slug}_scene4_cta.jpg", transparent_bg=False, bg_photo_path=p3
+    )
+
     sub_beats = _build_subtitle_beats(deal)
     sub_paths = [
         render_subtitle_banner(txt, deal.market, market_out / f"{slug}_sub_{i}.png")
         for i, txt in enumerate(sub_beats)
     ]
 
-    # Scene timings (smooth 0.4s xfade transitions between Scene 1 -> Scene 2 -> Scene 3)
+    # Balanced 4-scene timing: scenery dominates (~72% of video!), boarding pass gives crisp details
     fps = 30
-    fade = 0.4
-    d1 = 3.2
-    d3 = 3.2
-    d2 = max(4.8, total_dur - d1 - d3 + 2 * fade)
-    out_dur = d1 + d2 + d3 - 2 * fade
+    fade = 0.35
+    d1 = max(3.4, total_dur * 0.27)
+    d2 = max(3.4, total_dur * 0.27)
+    d4 = max(3.0, total_dur * 0.22)
+    d3 = max(3.2, total_dur - d1 - d2 - d4 + 3 * fade)
+    out_dur = d1 + d2 + d3 + d4 - 3 * fade
 
     bgm_path = _pick_bgm_track(slug)
 
-    # Build ffmpeg inputs
     cmd: List[str] = [ffmpeg, "-y"]
-    # [0] Scene 1 overlay/slide
-    cmd.extend(["-loop", "1", "-t", f"{d1:.2f}", "-i", str(hook_path)])
-    # [1] Scene 2 boarding pass 9:16
-    cmd.extend(["-loop", "1", "-t", f"{d2:.2f}", "-i", str(card_9x16_path)])
-    # [2] Scene 3 CTA overlay/slide
-    cmd.extend(["-loop", "1", "-t", f"{d3:.2f}", "-i", str(cta_path)])
-    # [3], [4], [5] Subtitle PNGs
+    # [0..3] Four scenes
+    for spath, sdur in ((scene1_path, d1), (scene2_path, d2), (scene3_path, d3), (scene4_path, d4)):
+        cmd.extend(["-loop", "1", "-t", f"{sdur:.2f}", "-i", str(spath)])
+    # [4..6] Three subtitle overlays
     for sp in sub_paths:
         cmd.extend(["-loop", "1", "-t", f"{out_dur:.2f}", "-i", str(sp)])
 
-    next_idx = 6
-    pexels_idx = None
-    if use_live_bg and pexels_clip:
-        cmd.extend(["-stream_loop", "-1", "-t", f"{out_dur + 2:.2f}", "-i", str(pexels_clip)])
-        pexels_idx = next_idx
-        next_idx += 1
-
+    next_idx = 7
     voice_idx = None
     if has_voice:
         cmd.extend(["-i", str(audio_path)])
@@ -401,70 +400,54 @@ def generate_short_video(
         bgm_idx = next_idx
         next_idx += 1
 
-    # Filtergraph: 3-scene montage + Pexels live bg (if available) + burned-in kinetic subtitles + top progress bar
+    # Filtergraph: smooth Ken Burns motion on all 4 scenes + slide/fade transitions + kinetic subtitles + progress bar
     filters: List[str] = []
-    f1 = int(round(d1 * fps))
-    f2 = int(round(d2 * fps))
-    f3 = int(round(d3 * fps))
+    f1, f2, f3, f4 = (int(round(d * fps)) for d in (d1, d2, d3, d4))
 
-    if pexels_idx is not None:
-        # Prepare cropped 9:16 portrait destination video background for Scene 1 & Scene 3
-        filters.append(
-            f"[{pexels_idx}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-            f"crop=1080:1920,fps={fps},setpts=PTS-STARTPTS,split=2[px1][px3]"
-        )
-        filters.append(f"[px1]trim=0:{d1:.2f},setpts=PTS-STARTPTS[bg1]")
-        filters.append(f"[0:v]format=rgba,fps={fps}[ov1]")
-        filters.append("[bg1][ov1]overlay=0:0:shortest=1,format=yuv420p[s1]")
-
-        filters.append(f"[px3]trim={d1:.2f}:{d1 + d3:.2f},setpts=PTS-STARTPTS[bg3]")
-        filters.append(f"[2:v]format=rgba,fps={fps}[ov3]")
-        filters.append("[bg3][ov3]overlay=0:0:shortest=1,format=yuv420p[s3]")
-    else:
-        filters.append(
-            f"[0:v]scale=1188:2112,zoompan=z='min(zoom+0.0012,1.08)':"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f1}:s=1080x1920:fps={fps},"
-            f"setpts=PTS-STARTPTS,format=yuv420p[s1]"
-        )
-        filters.append(
-            f"[2:v]scale=1188:2112,zoompan=z='min(zoom+0.0010,1.06)':"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f3}:s=1080x1920:fps={fps},"
-            f"setpts=PTS-STARTPTS,format=yuv420p[s3]"
-        )
-
-    # Scene 2: Smooth Ken Burns zoom on the crisp 9:16 Boarding Pass
     filters.append(
-        f"[1:v]scale=1200:2134,zoompan=z='min(zoom+0.0006,1.07)':"
-        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f2}:s=1080x1920:fps={fps},"
-        f"setpts=PTS-STARTPTS,format=yuv420p[s2]"
+        f"[0:v]scale=1200:2134,zoompan=z='min(zoom+0.0014,1.10)':"
+        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f1}:s=1080x1920:fps={fps},setpts=PTS-STARTPTS,format=yuv420p[s1]"
+    )
+    filters.append(
+        f"[1:v]scale=1200:2134,zoompan=z='max(1.10-on*0.0012,1.0)':"
+        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f2}:s=1080x1920:fps={fps},setpts=PTS-STARTPTS,format=yuv420p[s2]"
+    )
+    filters.append(
+        f"[2:v]scale=1188:2112,zoompan=z='min(zoom+0.0008,1.06)':"
+        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f3}:s=1080x1920:fps={fps},setpts=PTS-STARTPTS,format=yuv420p[s3]"
+    )
+    filters.append(
+        f"[3:v]scale=1200:2134,zoompan=z='min(zoom+0.0012,1.08)':"
+        f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={f4}:s=1080x1920:fps={fps},setpts=PTS-STARTPTS,format=yuv420p[s4]"
     )
 
-    # Smooth xfade transitions across the 3 scenes
-    off1 = max(0.5, d1 - fade)
-    off2 = max(off1 + 0.5, d1 + d2 - 2 * fade)
+    off1 = d1 - fade
+    off2 = off1 + d2 - fade
+    off3 = off2 + d3 - fade
     filters.append(f"[s1][s2]xfade=transition=slideleft:duration={fade:.2f}:offset={off1:.2f}[v12]")
-    filters.append(f"[v12][s3]xfade=transition=fade:duration={fade:.2f}:offset={off2:.2f}[vbase]")
+    filters.append(f"[v12][s3]xfade=transition=smoothup:duration={fade:.2f}:offset={off2:.2f}[v123]")
+    filters.append(f"[v123][s4]xfade=transition=fade:duration={fade:.2f}:offset={off3:.2f}[vbase]")
 
-    # Overlay 3 synchronized bold CJK subtitle banners at bottom (y=1520, safe above Shorts UI!)
-    t1_end = d1
-    t2_end = out_dur - d3
-    filters.append(f"[vbase][3:v]overlay=0:1510:enable='between(t,0.15,{t1_end:.2f})'[vs1]")
-    filters.append(f"[vs1][4:v]overlay=0:1510:enable='between(t,{t1_end:.2f},{t2_end:.2f})'[vs2]")
-    filters.append(f"[vs2][5:v]overlay=0:1510:enable='between(t,{t2_end:.2f},{out_dur:.2f})'[vs3]")
+    # Overlay 3 synchronized bold CJK subtitle banners at y=1540 (above YouTube Shorts bottom chrome)
+    t1_end = off1 + fade * 0.5
+    t2_end = off3
+    filters.append(f"[vbase][4:v]overlay=0:1530:enable='between(t,0.10,{t1_end:.2f})'[vs1]")
+    filters.append(f"[vs1][5:v]overlay=0:1530:enable='between(t,{t1_end:.2f},{t2_end:.2f})'[vs2]")
+    filters.append(f"[vs2][6:v]overlay=0:1530:enable='between(t,{t2_end:.2f},{out_dur:.2f})'[vs3]")
 
-    # Animated sleek golden progress bar across top of video
+    # Top golden progress bar
     filters.append(
         f"color=c=#FFD666:s=1080x12:r={fps}:d={out_dur:.2f}[pbar];"
         f"[vs3][pbar]overlay=x='-1080+1080*(t/{out_dur:.2f})':y=0,format=yuv420p[vout]"
     )
 
-    # Audio mixing: crystal-clear voiceover + warm ducked BGM with smooth fades
+    # Audio mixing: crisp narration + warm ducked BGM
     fade_out_start = max(0.5, out_dur - 1.2)
     if voice_idx is not None and bgm_idx is not None:
         filters.append(f"[{voice_idx}:a]aresample=44100,volume=1.18,apad=whole_dur={out_dur:.2f}[vo]")
         filters.append(
-            f"[{bgm_idx}:a]aresample=44100,volume=0.17,"
-            f"afade=t=in:st=0:d=0.5,afade=t=out:st={fade_out_start:.2f}:d=1.2[bgm]"
+            f"[{bgm_idx}:a]aresample=44100,volume=0.20,"
+            f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_start:.2f}:d=1.2[bgm]"
         )
         filters.append("[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]")
     elif voice_idx is not None:
@@ -472,7 +455,7 @@ def generate_short_video(
     elif bgm_idx is not None:
         filters.append(
             f"[{bgm_idx}:a]aresample=44100,volume=0.45,"
-            f"afade=t=in:st=0:d=0.5,afade=t=out:st={fade_out_start:.2f}:d=1.2[aout]"
+            f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_start:.2f}:d=1.2[aout]"
         )
     else:
         filters.append(f"anullsrc=r=44100:cl=stereo,atrim=0:{out_dur:.2f}[aout]")
@@ -508,11 +491,11 @@ def generate_short_video(
     )
 
     logger.info(
-        "Rendering 3-scene 9:16 Short (%.1fs, voice=%s, bgm=%s, pexels=%s) -> %s",
+        "Rendering 4-scene 9:16 Travel Short (%.1fs, voice=%s, photos=%d, bgm=%s) -> %s",
         out_dur,
         has_voice,
+        len(photos),
         bgm_path.name if bgm_path else "none",
-        use_live_bg,
         video_path,
     )
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
@@ -520,5 +503,5 @@ def generate_short_video(
         logger.error("ffmpeg failed (rc=%d): %s", proc.returncode, proc.stderr[-700:])
         return None
 
-    logger.info("Generated upgraded 3-scene Short: %s (%.2f MB)", video_path, video_path.stat().st_size / (1024 * 1024))
+    logger.info("Generated 4-scene Travel Short: %s (%.2f MB)", video_path, video_path.stat().st_size / (1024 * 1024))
     return video_path

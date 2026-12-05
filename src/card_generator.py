@@ -426,6 +426,23 @@ def _cover_crop_bg(photo_path: Path, width: int, height: int) -> Image.Image:
         return resized.crop((left, top, left + width, top + height)).convert("RGBA")
 
 
+def _apply_cinematic_vignette(img: Image.Image, top_alpha: int = 135, bottom_alpha: int = 185) -> Image.Image:
+    """Apply subtle top/bottom gradient scrim while keeping the middle scenery 100% bright & vivid."""
+    width, height = img.size
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    top_band = int(height * 0.30)
+    bot_start = int(height * 0.56)
+    for y in range(top_band):
+        a = int(top_alpha * (1.0 - y / max(1, top_band)) ** 1.4)
+        od.line([(0, y), (width, y)], fill=(8, 16, 32, a))
+    for y in range(bot_start, height):
+        ratio = (y - bot_start) / max(1, height - bot_start)
+        a = int(bottom_alpha * (ratio ** 1.25))
+        od.line([(0, y), (width, y)], fill=(8, 16, 32, a))
+    return Image.alpha_composite(img.convert("RGBA"), overlay)
+
+
 def render_video_hook_overlay(
     deal: FlightDeal,
     out_path: Path,
@@ -433,7 +450,7 @@ def render_video_hook_overlay(
     transparent_bg: bool = False,
     bg_photo_path: Optional[Path] = None,
 ) -> Path:
-    """Render Scene 1 (0-3.2s) high-impact 9:16 price-shock hook slide or transparent overlay."""
+    """Render Scene 1 (0-3.5s) full-bleed bright destination scenery + floating Price Shock hook."""
     width, height = 1080, 1920
     cfg = MARKETS[deal.market]
     accent = cfg.accent_color
@@ -442,71 +459,106 @@ def render_video_hook_overlay(
 
     if transparent_bg:
         img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img, "RGBA")
-        draw.rectangle([0, 0, width, height], fill=(9, 20, 38, 125))
     elif bg_photo_path and Path(bg_photo_path).exists():
-        img = _cover_crop_bg(Path(bg_photo_path), width, height)
-        draw = ImageDraw.Draw(img, "RGBA")
-        # Cinematic dark blue-black scrim so typography pops sharply over real landmark photography
-        draw.rectangle([0, 0, width, height], fill=(9, 18, 36, 138))
+        img = _apply_cinematic_vignette(_cover_crop_bg(Path(bg_photo_path), width, height), 130, 195)
     else:
         img = _create_gradient_bg(width, height, (9, 20, 38), (22, 48, 92)).convert("RGBA")
-        draw = ImageDraw.Draw(img, "RGBA")
-        for radius in (320, 520, 720):
-            draw.ellipse(
-                [width // 2 - radius, height // 2 - radius, width // 2 + radius, height // 2 + radius],
-                outline=(accent[0], accent[1], accent[2], 38),
-                width=3,
-            )
 
-    f_kicker = _load_font(deal.market, 46, bold=True)
-    f_route = _load_font(deal.market, 86, bold=True)
-    f_price = _load_font(deal.market, 134, bold=True)
-    f_sub = _load_font(deal.market, 44, bold=True)
-    f_badge = _load_font(deal.market, 50, bold=True)
+    draw = ImageDraw.Draw(img, "RGBA")
+    f_kicker = _load_font(deal.market, 40, bold=True)
+    f_route = _load_font(deal.market, 84, bold=True)
+    f_price = _load_font(deal.market, 124, bold=True)
+    f_sub = _load_font(deal.market, 40, bold=True)
+    f_badge = _load_font(deal.market, 46, bold=True)
 
-    # Top flashing discount pill
+    # Top sleek floating badge (leaves middle 55% of landmark photo wide open!)
     pill_text = f"SPECIAL FARE  -{disc_int}% OFF"
     pb = draw.textbbox((0, 0), pill_text, font=f_badge)
-    pw = (pb[2] - pb[0]) + 84
-    draw.rounded_rectangle(
-        [(width - pw) / 2, 420, (width + pw) / 2, 514],
-        radius=47,
-        fill=accent,
-    )
-    _draw_centered_text(draw, width / 2, 434, pill_text, f_badge, (255, 255, 255))
+    pw = (pb[2] - pb[0]) + 72
+    draw.rounded_rectangle([(width - pw) / 2, 165, (width + pw) / 2, 250], radius=42, fill=accent)
+    _draw_centered_text(draw, width / 2, 178, pill_text, f_badge, (255, 255, 255))
 
-    # Episode + Brand kicker
     kicker = f"{cfg.brand_name}  {deal.episode_label}"
-    _draw_centered_text(draw, width / 2, 570, kicker, f_kicker, (215, 230, 252))
+    _draw_centered_text(draw, width / 2 + 2, 282 + 2, kicker, f_kicker, (0, 0, 0))
+    _draw_centered_text(draw, width / 2, 282, kicker, f_kicker, (255, 255, 255))
 
-    # Route headline with bold stroke shadow
-    route_text = f"{deal.origin_city}  →  {deal.dest_city}"
-    _draw_centered_text(draw, width / 2 + 3, 675 + 3, route_text, f_route, (0, 0, 0))
-    _draw_centered_text(draw, width / 2, 675, route_text, f_route, (255, 255, 255))
-
-    # Massive price card
+    # Lower-third floating glass price shock card (scenery shines clearly right above it!)
     draw.rounded_rectangle(
-        [86, 845, width - 86, 1085],
-        radius=42,
-        fill=(10, 18, 34, 225),
-        outline=(255, 214, 102, 230),
-        width=5,
+        [68, 1080, width - 68, 1465],
+        radius=38,
+        fill=(8, 16, 32, 208),
+        outline=(255, 214, 102, 235),
+        width=4,
     )
-    _draw_centered_text(draw, width / 2, 882, price_str, f_price, (255, 214, 102))
+    route_text = f"{deal.origin_city}  →  {deal.dest_city}"
+    _draw_centered_text(draw, width / 2, 1114, route_text, f_route, (255, 255, 255))
+    _draw_centered_text(draw, width / 2, 1226, price_str, f_price, (255, 214, 102))
 
-    # PTO Hook pill
     if deal.market == "tw":
-        pto_line = f"請 {deal.pto_days} 天特休爽玩 {deal.trip_days} 天 • {deal.airline_name}"
+        pto_line = f"請 {deal.pto_days} 天特休玩 {deal.trip_days} 天 • {deal.airline_name}"
     else:
         pto_line = f"연차 {deal.pto_days}일로 {deal.nights}박 {deal.trip_days}일 • {deal.airline_name}"
-    _draw_centered_text(draw, width / 2, 1145, pto_line, f_sub, (240, 246, 255))
+    _draw_centered_text(draw, width / 2, 1384, pto_line, f_sub, (226, 238, 255))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if transparent_bg:
         img.save(out_path, format="PNG")
     else:
         img.convert("RGB").save(out_path, format="JPEG", quality=93)
+    return out_path
+
+
+def render_video_scenery_info_slide(
+    deal: FlightDeal,
+    out_path: Path,
+    *,
+    bg_photo_path: Optional[Path] = None,
+) -> Path:
+    """Render Scene 2 (3.5-7.5s) full-bleed scenery photo #2 + sleek floating PTO & schedule glass pill."""
+    width, height = 1080, 1920
+    cfg = MARKETS[deal.market]
+    accent = cfg.accent_color
+
+    if bg_photo_path and Path(bg_photo_path).exists():
+        img = _apply_cinematic_vignette(_cover_crop_bg(Path(bg_photo_path), width, height), 135, 190)
+    else:
+        img = _create_gradient_bg(width, height, (12, 28, 56), (20, 46, 86)).convert("RGBA")
+
+    draw = ImageDraw.Draw(img, "RGBA")
+    f_tag = _load_font(deal.market, 42, bold=True)
+    f_big = _load_font(deal.market, 68, bold=True)
+    f_med = _load_font(deal.market, 40, bold=True)
+
+    # Top destination location badge (no color emoji to avoid tofu boxes in CJK fonts)
+    loc_text = f"DESTINATION  •  {deal.dest_city} ({deal.destination})"
+    lb = draw.textbbox((0, 0), loc_text, font=f_tag)
+    lw = (lb[2] - lb[0]) + 68
+    draw.rounded_rectangle([(width - lw) / 2, 170, (width + lw) / 2, 250], radius=40, fill=(10, 18, 34, 210))
+    _draw_centered_text(draw, width / 2, 184, loc_text, f_tag, (255, 255, 255))
+
+    # Lower-third sleek frosted schedule & savings card (keeps middle scenery unobstructed!)
+    draw.rounded_rectangle(
+        [68, 1130, width - 68, 1460],
+        radius=36,
+        fill=(10, 18, 34, 210),
+        outline=(accent[0], accent[1], accent[2], 220),
+        width=4,
+    )
+    if deal.market == "tw":
+        headline = f"請 {deal.pto_days} 天特休  玩 {deal.trip_days} 天！"
+        dates_line = f"{deal.depart_date}  →  {deal.return_date}"
+        save_line = f"比平常均價 {format_price(deal.baseline_price, deal.market)} 現省 {format_price(deal.savings_amount, deal.market)}"
+    else:
+        headline = f"연차 {deal.pto_days}일로  {deal.nights}박 {deal.trip_days}일!"
+        dates_line = f"{deal.depart_date}  →  {deal.return_date}"
+        save_line = f"평균 {format_price(deal.baseline_price, deal.market)} 대비 {format_price(deal.savings_amount, deal.market)} 절약"
+
+    _draw_centered_text(draw, width / 2, 1168, headline, f_big, (255, 214, 102))
+    _draw_centered_text(draw, width / 2, 1278, dates_line, f_med, (255, 255, 255))
+    _draw_centered_text(draw, width / 2, 1364, save_line, f_med, (186, 214, 252))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(out_path, format="JPEG", quality=93)
     return out_path
 
 
@@ -517,53 +569,51 @@ def render_video_cta_overlay(
     transparent_bg: bool = False,
     bg_photo_path: Optional[Path] = None,
 ) -> Path:
-    """Render Scene 3 (outro CTA) 9:16 YouTube subscribe & booking funnel slide."""
+    """Render Scene 4 (outro CTA) full-bleed bright scenery + red YouTube Subscribe pill."""
     width, height = 1080, 1920
     cfg = MARKETS[deal.market]
-    accent = cfg.accent_color
 
     if transparent_bg:
         img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img, "RGBA")
-        draw.rectangle([0, 0, width, height], fill=(9, 20, 38, 165))
     elif bg_photo_path and Path(bg_photo_path).exists():
-        img = _cover_crop_bg(Path(bg_photo_path), width, height)
-        draw = ImageDraw.Draw(img, "RGBA")
-        draw.rectangle([0, 0, width, height], fill=(9, 18, 36, 175))
+        img = _apply_cinematic_vignette(_cover_crop_bg(Path(bg_photo_path), width, height), 145, 210)
     else:
         img = _create_gradient_bg(width, height, (12, 26, 52), (9, 18, 34)).convert("RGBA")
-        draw = ImageDraw.Draw(img, "RGBA")
 
-    f_title = _load_font(deal.market, 64, bold=True)
-    f_sub = _load_font(deal.market, 42, bold=True)
-    f_yt = _load_font(deal.market, 48, bold=True)
+    draw = ImageDraw.Draw(img, "RGBA")
+    f_title = _load_font(deal.market, 60, bold=True)
+    f_sub = _load_font(deal.market, 38, bold=True)
+    f_yt = _load_font(deal.market, 46, bold=True)
     f_small = _load_font(deal.market, 34, bold=False)
-
-    # Vector airplane emblem at top
-    _draw_vector_airplane(draw, width / 2, 560, scale=64, color=accent)
 
     if deal.market == "tw":
         headline = "每天第一手國際線跳水機票"
-        subline = "同日期機票＋飯店連結都在下方資訊欄 👇"
+        subline = "同日期機票＋飯店連結都在下方資訊欄 ↓"
         yt_btn = f"▶ 訂閱 YouTube  {cfg.youtube_handle}"
     else:
         headline = "매일 국제선 초특가 자동 알림"
-        subline = "동일 일정 항공권·숙소 링크는 아래 설명란 👇"
+        subline = "동일 일정 항공권·숙소 링크는 아래 설명란 ↓"
         yt_btn = f"▶ 유튜브 구독  {cfg.youtube_handle}"
 
-    _draw_centered_text(draw, width / 2, 680, cfg.brand_name, f_title, (255, 255, 255))
-    _draw_centered_text(draw, width / 2, 790, headline, f_sub, (255, 214, 102))
+    # Sleek frosted outro card in lower half so landmark photo shines above
+    draw.rounded_rectangle(
+        [68, 960, width - 68, 1465],
+        radius=40,
+        fill=(9, 18, 34, 212),
+    )
+    _draw_centered_text(draw, width / 2, 1005, cfg.brand_name, f_title, (255, 255, 255))
+    _draw_centered_text(draw, width / 2, 1095, headline, f_sub, (255, 214, 102))
 
     # Red YouTube Subscribe CTA Pill
     draw.rounded_rectangle(
-        [110, 930, width - 110, 1056],
-        radius=63,
-        fill=(255, 0, 51, 245),
+        [116, 1175, width - 116, 1295],
+        radius=60,
+        fill=(255, 0, 51, 250),
     )
-    _draw_centered_text(draw, width / 2, 962, yt_btn, f_yt, (255, 255, 255))
+    _draw_centered_text(draw, width / 2, 1206, yt_btn, f_yt, (255, 255, 255))
 
-    _draw_centered_text(draw, width / 2, 1135, subline, f_small, (215, 230, 252))
-    _draw_centered_text(draw, width / 2, 1210, f"Instagram / Threads  {cfg.handle}", f_small, (160, 182, 214))
+    _draw_centered_text(draw, width / 2, 1345, subline, f_small, (226, 238, 255))
+    _draw_centered_text(draw, width / 2, 1400, f"Instagram / Threads  {cfg.handle}", f_small, (168, 190, 224))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if transparent_bg:

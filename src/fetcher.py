@@ -281,6 +281,9 @@ def fetch_best_deals(
         # Strictly international flights only (exclude domestic routes like PUS/SEL -> CJU or TPE -> KHH)
         if is_domestic_destination(market_code, dest, dest_ap):
             continue
+        # Require known localized destination city so cards/titles never display raw airport codes
+        if dest not in DESTINATIONS:
+            continue
 
         price_val = item.get("price") or item.get("value")
         try:
@@ -300,7 +303,8 @@ def fetch_best_deals(
         if not (min_depart <= d_dep <= max_depart):
             continue
         nights = (d_ret - d_dep).days
-        if not (2 <= nights <= 10):
+        # Office-worker PTO sweet spot: 2 to 6 nights (3 to 7 days)
+        if not (2 <= nights <= 6):
             continue
 
         transfers = int(item.get("transfers", item.get("number_of_changes", 0)) or 0)

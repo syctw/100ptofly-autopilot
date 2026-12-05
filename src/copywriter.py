@@ -119,12 +119,10 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
         x_text_with_link = f"{x_text}\n{yt_target}"
 
         tts_script = (
-            f"先別滑走！特休的第{deal.episode_num}種飛法來了！"
-            f"{deal.origin_city}飛{deal.dest_city}{flight_type}直接跳水只要{deal.price:,}元，"
-            f"比平常大省{disc_int}%！"
+            f"先別滑走！{deal.origin_city}飛{deal.dest_city}只要{deal.price:,}元，狂省{disc_int}%！"
             f"{deal.depart_date[5:7].lstrip('0')}月{deal.depart_date[8:10].lstrip('0')}號出發，"
-            f"只要請{deal.pto_days}天特休就能爽玩{deal.trip_days}天！"
-            f"同日期機票跟飯店連結都在下方資訊欄，訂閱頻道每天收第一手跳水機票！"
+            f"請{deal.pto_days}天特休玩{deal.trip_days}天！"
+            f"連結在資訊欄，快訂閱每天搶機票！"
         )
 
     else:
@@ -213,10 +211,9 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
 
         tts_script = (
             f"잠깐! 연차 {deal.pto_days}일이면 {price_man}만원대로 {deal.dest_city} 갑니다! "
-            f"연차 쓰는 {deal.episode_num}번째 비행, "
-            f"{deal.origin_city}에서 {deal.dest_city} {flight_type} 항공권이 평소보다 {disc_int}퍼센트나 빠졌어요! "
-            f"{deal.depart_date[5:7].lstrip('0')}월 {deal.depart_date[8:10].lstrip('0')}일 출발, {deal.nights}박 {deal.trip_days}일! "
-            f"예약 링크는 아래 설명란에 있고, 매일 뜨는 국제선 초특가 구독하고 제일 먼저 받아가세요!"
+            f"{deal.origin_city} 출발 왕복 평소보다 {disc_int}퍼센트 할인! "
+            f"{deal.depart_date[5:7].lstrip('0')}월 {deal.depart_date[8:10].lstrip('0')}일, {deal.nights}박 {deal.trip_days}일! "
+            f"링크는 설명란에 있고, 매일 특가 구독해두세요!"
         )
 
     return PlatformCopyBundle(

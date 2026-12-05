@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-05T13:20:20.055359+00:00",
+  "updated_at": "2026-12-05T13:50:14.723110+00:00",
   "markets": {
     "tw": {
       "brand": "特休的100種飛法",
@@ -21,6 +21,41 @@
     }
   },
   "deals": [
+    {
+      "id": "kr-002-sel-cju-20261214",
+      "market": "kr",
+      "brand": "연차 쓰는 100가지 비행",
+      "handle": "@100ptofly.kr",
+      "episode": "#002",
+      "origin": "SEL",
+      "origin_city": "서울",
+      "destination": "CJU",
+      "dest_city": "제주",
+      "dest_country": "대한민국",
+      "depart_date": "2026-12-14",
+      "return_date": "2026-12-16",
+      "trip_days": 3,
+      "nights": 2,
+      "pto_days": 3,
+      "price": 63873,
+      "price_formatted": "₩63,873",
+      "baseline_price": 158677,
+      "baseline_formatted": "₩158,677",
+      "discount_pct": 59.7,
+      "currency": "KRW",
+      "airline": "7C",
+      "airline_name": "제주항공",
+      "is_direct": true,
+      "card_image_url": "https://pub-346deb649f794441b4d5183f983e12be.r2.dev/cards/kr/kr-002-sel-cju-20261214_4x5.jpg",
+      "links": {
+        "bio": "https://syctw.github.io/100ptofly-autopilot/?lang=kr#kr-002-sel-cju-20261214",
+        "flight": "https://www.aviasales.com/search/ICN1412CJU16121?t=7C17972742001797278700000075ICNCJU17974380001797442200000070CJUICN_cf1e554117779321a9ee61b06383e90c_3913&search_date=29112026&expected_price_uuid=01a225b5-2366-8030-6f80-dc1f8b8224e0&static_fare_key=TY%7CP1_JW%7CH1%7CL0%7CCH0%7CR0%7CTBC0&itinerary_key=aihQUSZ-UWFUW9JmHbCvHg&origin_airports=0&destination_airports=1&expected_price_source=share&expected_price_currency=krw&expected_price=63873&marker=817281&currency=krw&locale=ko-kr",
+        "agoda": "https://www.agoda.com/partners/partnersearch.aspx?pcs=1&checkIn=2026-12-14&los=2&rooms=1&adults=2&currency=KRW&hl=ko-kr&city=16901",
+        "trip": "https://www.trip.com/hotels/list?checkin=2026-12-14&checkout=2026-12-16&curr=KRW&locale=ko-KR&city=737",
+        "klook": "https://www.klook.com/ko/search/result/?query=Jeju&start_date=2026-12-14&end_date=2026-12-16"
+      },
+      "published_at": "2026-12-05T13:50:14.723110+00:00"
+    },
     {
       "id": "kr-001-pus-cju-20261212",
       "market": "kr",

@@ -160,6 +160,7 @@ class AutopilotTestSuite(unittest.TestCase):
             self.assertNotIn("http://", copy.threads_main)
             self.assertNotIn("https://", copy.threads_main)
             self.assertIn("https://", copy.threads_reply)
+            self.assertLessEqual(len(copy.threads_reply), 500)
             self.assertNotIn("http://", copy.x_text)
             self.assertNotIn("https://", copy.x_text)
 

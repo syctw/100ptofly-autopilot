@@ -108,8 +108,18 @@ def publish_threads(
     )
     logger.info("[%s] Threads main post published: id=%s", creds.market.upper(), main_post_id)
 
-    # Step 2: First reply with affiliate + bio links
+    # Step 2: First reply with affiliate + bio links (enforce Threads 500-char hard limit)
     time.sleep(3)
+    reply_text = copy.threads_reply
+    if len(reply_text) > 495:
+        lines = reply_text.splitlines()
+        kept: list[str] = []
+        for line in lines:
+            candidate = "\n".join(kept + [line])
+            if len(candidate) <= 495:
+                kept.append(line)
+        reply_text = "\n".join(kept)[:495]
+
     reply_id = None
     reply_error = None
     try:
@@ -118,7 +128,7 @@ def publish_threads(
             creds.threads_access_token,
             {
                 "media_type": "TEXT",
-                "text": copy.threads_reply,
+                "text": reply_text,
                 "reply_to_id": main_post_id,
             },
             poll_media=False,

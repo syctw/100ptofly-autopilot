@@ -51,12 +51,10 @@ def build_copy_bundle(deal: FlightDeal) -> PlatformCopyBundle:
         )
 
         threads_reply = (
-            f"🔗 {deal.episode_label} {deal.origin}→{deal.destination} 同日期一站打包：\n\n"
-            f"📌 全部整理頁：{deal.links['bio']}\n"
-            f"✈️ 查即時機票：{deal.links['flight']}\n"
+            f"🔗 {deal.episode_label} {deal.origin}→{deal.destination} 同日期機票＋飯店＋體驗一站打包：\n"
+            f"📌 全部直達（含即時機票與 Klook）：{deal.links['bio']}\n\n"
             f"🏨 Agoda 同日住宿：{deal.links['agoda']}\n"
-            f"🏨 Trip.com 同日飯店：{deal.links['trip']}\n"
-            f"🎟️ Klook 票券/eSIM：{deal.links['klook']}"
+            f"🏨 Trip.com 飯店：{deal.links['trip']}"
         )
 
         instagram_caption = (
@@ -141,12 +139,10 @@ def build_copy_bundle(deal: FlightDeal) -> PlatformCopyBundle:
         )
 
         threads_reply = (
-            f"🔗 {deal.episode_label} {deal.origin}→{deal.destination} 같은 날짜 한 번에 예약:\n\n"
-            f"📌 전체 특가 모음: {deal.links['bio']}\n"
-            f"✈️ 실시간 항공권: {deal.links['flight']}\n"
-            f"🏨 아고다 동일 일정 숙소: {deal.links['agoda']}\n"
-            f"🏨 트립닷컴 동일 일정 호텔: {deal.links['trip']}\n"
-            f"🎟️ 클룩 투어·유심: {deal.links['klook']}"
+            f"🔗 {deal.episode_label} {deal.origin}→{deal.destination} 같은 날짜 항공·숙소·투어 한 번에:\n"
+            f"📌 전체 특가 바로가기 (항공권+클룩): {deal.links['bio']}\n\n"
+            f"🏨 아고다 동일 일정: {deal.links['agoda']}\n"
+            f"🏨 트립닷컴 호텔: {deal.links['trip']}"
         )
 
         instagram_caption = (

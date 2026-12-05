@@ -113,13 +113,15 @@ def _parse_iso_date(raw: Optional[str]) -> Optional[str]:
 
 
 def _request_tp(url: str, token: str, params: Dict[str, object]) -> List[dict]:
+    clean_token = token.strip().strip('"').strip("'")
     headers = {
-        "X-Access-Token": token,
+        "X-Access-Token": clean_token,
         "Accept-Encoding": "gzip, deflate",
         "User-Agent": "100ptofly-autopilot/1.0",
     }
+    req_params = {**params, "token": clean_token}
     try:
-        resp = requests.get(url, headers=headers, params=params, timeout=20)
+        resp = requests.get(url, headers=headers, params=req_params, timeout=20)
         if resp.status_code != 200:
             logger.warning("Travelpayouts HTTP %s on %s: %s", resp.status_code, url, resp.text[:250])
             return []
@@ -145,13 +147,13 @@ def _collect_raw_tickets(market_cfg: MarketConfig, token: str) -> List[dict]:
 
     for origin in market_cfg.origins:
         # 1) Broad sweep of cheapest round-trip tickets across all destinations
+        # Note: omit `market` param so Travelpayouts auto-selects cache from `origin` (avoids kr/tw rejection)
         items = _request_tp(
             TP_PRICES_FOR_DATES_URL,
             token,
             {
                 "origin": origin,
                 "currency": market_cfg.currency.lower(),
-                "market": market_cfg.tp_market,
                 "one_way": "false",
                 "sorting": "price",
                 "unique": "false",
@@ -169,7 +171,6 @@ def _collect_raw_tickets(market_cfg: MarketConfig, token: str) -> List[dict]:
                     "origin": origin,
                     "departure_at": ym,
                     "currency": market_cfg.currency.lower(),
-                    "market": market_cfg.tp_market,
                     "one_way": "false",
                     "sorting": "price",
                     "unique": "true",
@@ -185,7 +186,6 @@ def _collect_raw_tickets(market_cfg: MarketConfig, token: str) -> List[dict]:
             {
                 "origin": origin,
                 "currency": market_cfg.currency.lower(),
-                "market": market_cfg.tp_market,
                 "period_type": "year",
                 "one_way": "false",
                 "sorting": "price",

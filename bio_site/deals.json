@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-05T14:06:44.591367+00:00",
+  "updated_at": "2026-12-05T14:32:53.302926+00:00",
   "markets": {
     "tw": {
       "brand": "特休的100種飛法",
@@ -21,6 +21,42 @@
     }
   },
   "deals": [
+    {
+      "id": "kr-002-pus-bjs-20270112",
+      "market": "kr",
+      "brand": "연차 쓰는 100가지 비행",
+      "handle": "@100ptofly.kr",
+      "episode": "#002",
+      "origin": "PUS",
+      "origin_city": "부산",
+      "destination": "BJS",
+      "dest_city": "BJS",
+      "dest_country": "",
+      "depart_date": "2027-01-12",
+      "return_date": "2027-01-21",
+      "trip_days": 10,
+      "nights": 9,
+      "pto_days": 8,
+      "price": 269046,
+      "price_formatted": "₩269,046",
+      "baseline_price": 441873,
+      "baseline_formatted": "₩441,873",
+      "discount_pct": 39.1,
+      "currency": "KRW",
+      "airline": "KE",
+      "airline_name": "대한항공",
+      "is_direct": true,
+      "card_image_url": "https://pub-346deb649f794441b4d5183f983e12be.r2.dev/cards/kr/kr-002-pus-bjs-20270112_4x5.jpg",
+      "youtube_url": "https://youtube.com/shorts/VtZBZ_M12SQ",
+      "links": {
+        "bio": "https://syctw.github.io/100ptofly-autopilot/?lang=kr#kr-002-pus-bjs-20270112",
+        "flight": "https://www.aviasales.com/search/PUS1201BJS21011?t=KE17997366001799743500000175PUSPEK18005271001800540300000160PEKPUS_4185f83cf80d42b1a1758f27a614476a_16902&search_date=03122026&expected_price_uuid=01a23bc5-c49a-8040-6ec3-b7581679821f&static_fare_key=TY%7CP1_JW%7CH0%7CL1_1_23%7CCH0%7CR0%7CTBC1&itinerary_key=U-gUvAgfiQNN0sVTnNN0zg&expected_price_source=share&expected_price_currency=krw&expected_price=269046&marker=817281&currency=krw&locale=ko-kr",
+        "agoda": "https://www.agoda.com/partners/partnersearch.aspx?pcs=1&checkIn=2027-01-12&los=9&rooms=1&adults=2&currency=KRW&hl=ko-kr&textToSearch=BJS",
+        "trip": "https://www.trip.com/hotels/list?checkin=2027-01-12&checkout=2027-01-21&curr=KRW&locale=ko-KR&cityName=BJS",
+        "klook": "https://www.klook.com/ko/search/result/?query=BJS&start_date=2027-01-12&end_date=2027-01-21"
+      },
+      "published_at": "2026-12-05T14:32:53.302926+00:00"
+    },
     {
       "id": "kr-001-pus-osa-20261226",
       "market": "kr",

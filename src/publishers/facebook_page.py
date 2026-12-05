@@ -45,9 +45,8 @@ def publish_facebook_page(
     dry_run: bool = False,
 ) -> Dict[str, Any]:
     page_id = creds.fb_page_id
-    raw_token = creds.fb_page_access_token or (
-        creds.ig_access_token if creds.ig_access_token.startswith("EAA") else ""
-    )
+    # Require explicit FB_PAGE_ACCESS_TOKEN (with pages_manage_posts) so an IG-only EAA token never causes 403 noise
+    raw_token = creds.fb_page_access_token
     if not (page_id and raw_token):
         return {"status": "skipped", "reason": "missing_credentials"}
 

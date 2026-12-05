@@ -398,8 +398,11 @@ def build_trend_copy_bundle(
     yt_target = youtube_url or cfg.youtube_channel_url
     tags_str = " ".join(topic.hashtags)
 
-    klook_qs = f"query=eSIM+airport+transfer" + (f"&aid={creds.klook_aid}" if creds.klook_aid else "")
-    klook_url = f"https://www.klook.com/{cfg.klook_lang}/search/result/?{klook_qs}"
+    if creds.klook_aid:
+        klook_url = f"https://www.klook.com/{cfg.klook_lang}/search/result/?query=eSIM+airport+transfer&aid={creds.klook_aid}"
+    else:
+        klook_url = creds.klook_tp_url
+    airalo_url = creds.airalo_tp_url
 
     pts_lines = "\n".join(
         f"{i + 1}️⃣ {title}：{detail}" if topic.market == "tw" else f"{i + 1}️⃣ {title}: {detail}"
@@ -417,7 +420,8 @@ def build_trend_copy_bundle(
         )
         threads_reply = (
             f"🎬 15秒重點影音整理（YouTube Shorts）：\n{yt_target}\n\n"
-            f"🎟️ 出國必備 eSIM / 機場接送優惠（Klook）：\n{klook_url}"
+            f"🏨🎟️ Klook 住宿・機場快線・票券：{klook_url}\n"
+            f"📶 出國必備 eSIM (Airalo)：{airalo_url}"
         )
         instagram_caption = (
             f"🚨 {topic.hook_headline}\n\n"
@@ -456,7 +460,8 @@ def build_trend_copy_bundle(
         )
         threads_reply = (
             f"🎬 15초 핵심 정리 (유튜브 쇼츠 바로가기):\n{yt_target}\n\n"
-            f"🎟️ 출국 필수 유심·공항철도 특가 (클룩):\n{klook_url}"
+            f"🏨🎟️ 클룩(Klook) 숙소·투어·교통 특가: {klook_url}\n"
+            f"📶 해외여행 필수 eSIM (Airalo): {airalo_url}"
         )
         instagram_caption = (
             f"🚨 {topic.hook_headline}\n\n"

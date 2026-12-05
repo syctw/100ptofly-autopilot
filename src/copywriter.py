@@ -51,12 +51,15 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"👇 YouTube 影片＋同日期 Agoda / Trip.com / Klook 直達連結放第一則留言，手速慢就沒了！"
         )
 
-        threads_reply = (
-            f"🎬 15秒影音攻略＋即時機票連結（YouTube）：\n{yt_target}\n\n"
-            f"🏨 Agoda 同日住宿：{deal.links['agoda']}\n"
-            f"🏨 Trip.com 飯店：{deal.links['trip']}\n"
-            f"🎟️ Klook 票券/eSIM：{deal.links['klook']}"
-        )
+        reply_parts = [f"🎬 15秒影音攻略＋即時機票連結（YouTube）：\n{yt_target}"]
+        if deal.links.get("has_agoda_tracking"):
+            reply_parts.append(f"🏨 Agoda 同日住宿：{deal.links['agoda']}")
+        if deal.links.get("has_trip_tracking"):
+            reply_parts.append(f"✈️ Trip.com 同日機票：{deal.links['trip_flight']}")
+        reply_parts.append(f"🏨🎟️ Klook 住宿＋門票優惠：{deal.links['klook']}")
+        if deal.links.get("airalo"):
+            reply_parts.append(f"📶 出國必備 eSIM (Airalo)：{deal.links['airalo']}")
+        threads_reply = "\n\n".join(reply_parts)
 
         instagram_caption = (
             f"🚨 {deal.origin_city}飛{deal.dest_city} {price_str}（-{disc_int}% OFF）！特休真的可以請下去了 ✈️🔥\n\n"
@@ -78,17 +81,24 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"現省{disc_int}% {pto_tag} #Shorts"
         )[:98]
 
+        yt_link_lines = [f"✈️ 即時機票比價：{deal.links['flight']}"]
+        if deal.links.get("has_trip_tracking"):
+            yt_link_lines.append(f"✈️ Trip.com 同日來回機票：{deal.links['trip_flight']}")
+            yt_link_lines.append(f"🏨 Trip.com 同日飯店：{deal.links['trip']}")
+        if deal.links.get("has_agoda_tracking"):
+            yt_link_lines.append(f"🏨 Agoda 同日住宿：{deal.links['agoda']}")
+        yt_link_lines.append(f"🏨🎟️ Klook 住宿・票券・機場快線：{deal.links['klook']}")
+        if deal.links.get("airalo"):
+            yt_link_lines.append(f"📶 出國上網 eSIM (Airalo)：{deal.links['airalo']}")
+
         youtube_description = (
             f"🚨 {cfg.brand_name} {deal.episode_label}｜每日自動抓國際線 -22%↑ 跳水機票！\n"
             f"✈️ {deal.origin_city}({deal.origin}) → {deal.dest_city}({deal.destination}) {flight_type} {price_str}\n"
             f"📅 日期：{deal.depart_date} ~ {deal.return_date}（{pto_tag}）\n"
             f"💸 均價 {base_str} ➝ 現省 {save_str}（-{disc_int}%）\n\n"
             f"👇 同日期機酒直達搶票（手速慢就漲價）：\n"
-            f"✈️ 即時機票比價：{deal.links['flight']}\n"
-            f"🏨 Agoda 同日住宿：{deal.links['agoda']}\n"
-            f"🏨 Trip.com 飯店：{deal.links['trip']}\n"
-            f"🎟️ Klook 票券/eSIM：{deal.links['klook']}\n\n"
-            f"🔔 訂閱 {cfg.youtube_handle}，每天幫你掃出最划算的出國機票！\n"
+            + "\n".join(yt_link_lines)
+            + f"\n\n🔔 訂閱 {cfg.youtube_handle}，每天幫你掃出最划算的出國機票！\n"
             f"#Shorts #特休的100種飛法 #便宜機票 #{deal.dest_city}"
         )
 
@@ -141,12 +151,15 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"👇 유튜브 쇼츠 + 아고다·트립닷컴·클룩 바로 예약 링크는 첫 번째 댓글에 남겨뒀어요!"
         )
 
-        threads_reply = (
-            f"🎬 15초 특가 브리핑 + 항공권 링크 (유튜브 쇼츠):\n{yt_target}\n\n"
-            f"🏨 아고다 동일 일정: {deal.links['agoda']}\n"
-            f"🏨 트립닷컴 호텔: {deal.links['trip']}\n"
-            f"🎟️ 클룩 투어·유심: {deal.links['klook']}"
-        )
+        reply_parts = [f"🎬 15초 특가 브리핑 + 항공권 링크 (유튜브 쇼츠):\n{yt_target}"]
+        if deal.links.get("has_trip_tracking"):
+            reply_parts.append(f"✈️ 트립닷컴 동일 일정 항공권: {deal.links['trip_flight']}")
+        if deal.links.get("has_agoda_tracking"):
+            reply_parts.append(f"🏨 아고다 동일 일정 숙소: {deal.links['agoda']}")
+        reply_parts.append(f"🏨🎟️ 클룩(Klook) 숙소·투어 특가: {deal.links['klook']}")
+        if deal.links.get("airalo"):
+            reply_parts.append(f"📶 해외 필수 eSIM (Airalo): {deal.links['airalo']}")
+        threads_reply = "\n\n".join(reply_parts)
 
         instagram_caption = (
             f"🚨 {deal.origin_city}→{deal.dest_city} 왕복 {price_str} (-{disc_int}% OFF)!! 연차 쓸 타이밍 왔다 ✈️🔥\n\n"
@@ -168,17 +181,25 @@ def build_copy_bundle(deal: FlightDeal, *, youtube_url: str = "") -> PlatformCop
             f"-{disc_int}% {pto_tag} #Shorts"
         )[:98]
 
+        yt_link_lines = []
+        if deal.links.get("has_trip_tracking"):
+            yt_link_lines.append(f"✈️ 트립닷컴(Trip.com) 왕복 항공권: {deal.links['trip_flight']}")
+            yt_link_lines.append(f"🏨 트립닷컴 동일 일정 호텔: {deal.links['trip']}")
+        yt_link_lines.append(f"✈️ 실시간 최저가 항공권 검색: {deal.links['flight']}")
+        if deal.links.get("has_agoda_tracking"):
+            yt_link_lines.append(f"🏨 아고다 동일 일정 숙소: {deal.links['agoda']}")
+        yt_link_lines.append(f"🏨🎟️ 클룩(Klook) 숙소·투어·교통 특가: {deal.links['klook']}")
+        if deal.links.get("airalo"):
+            yt_link_lines.append(f"📶 해외여행 필수 eSIM (Airalo): {deal.links['airalo']}")
+
         youtube_description = (
             f"🚨 {cfg.brand_name} {deal.episode_label} | 매일 국제선 -22%↑ 초특가 자동 레이더!\n"
             f"✈️ {deal.origin_city}({deal.origin}) → {deal.dest_city}({deal.destination}) {flight_type} {price_str}\n"
             f"📅 일정: {deal.depart_date} ~ {deal.return_date} ({pto_tag})\n"
             f"💸 평소 {base_str} 대비 {save_str} 절약 (-{disc_int}%)\n\n"
-            f"👇 같은 날짜 항공권 + 숙소 바로 예약:\n"
-            f"✈️ 실시간 항공권: {deal.links['flight']}\n"
-            f"🏨 아고다 동일 일정 숙소: {deal.links['agoda']}\n"
-            f"🏨 트립닷컴 호텔: {deal.links['trip']}\n"
-            f"🎟️ 클룩 투어·유심: {deal.links['klook']}\n\n"
-            f"🔔 {cfg.youtube_handle} 구독하고 매일 뜨는 국제선 초특가 놓치지 마세요!\n"
+            f"👇 같은 날짜 항공권 + 숙소·eSIM 바로 예약:\n"
+            + "\n".join(yt_link_lines)
+            + f"\n\n🔔 {cfg.youtube_handle} 구독하고 매일 뜨는 국제선 초특가 놓치지 마세요!\n"
             f"#Shorts #연차쓰는100가지비행 #특가항공권 #{deal.dest_city}여행"
         )
 

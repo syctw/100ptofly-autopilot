@@ -329,6 +329,8 @@ class SharedCredentials:
     r2_bucket_name: str
     r2_public_base_url: str
     bio_site_url: str
+    klook_tp_url: str = "https://klook.tpx.gr/M32pTT46"
+    airalo_tp_url: str = "https://airalo.tpx.gr/CZan6DMm"
     pexels_api_key: str = ""
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id_tw: str = ""
@@ -376,6 +378,8 @@ def load_shared_credentials() -> SharedCredentials:
         trip_alliance_id=_env("TRIP_ALLIANCE_ID"),
         trip_sid=_env("TRIP_SID"),
         klook_aid=_env("KLOOK_AID"),
+        klook_tp_url=_env("KLOOK_TP_URL", "https://klook.tpx.gr/M32pTT46"),
+        airalo_tp_url=_env("AIRALO_TP_URL", "https://airalo.tpx.gr/CZan6DMm"),
         r2_account_id=_env("R2_ACCOUNT_ID"),
         r2_access_key_id=_env("R2_ACCESS_KEY_ID"),
         r2_secret_access_key=_env("R2_SECRET_ACCESS_KEY"),

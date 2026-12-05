@@ -63,7 +63,26 @@ def build_affiliate_links(deal: FlightDeal, creds: SharedCredentials) -> Dict[st
         agoda_params["textToSearch"] = city_en
     agoda_url = f"https://www.agoda.com/partners/partnersearch.aspx?{urlencode(agoda_params)}"
 
-    # 3. Trip.com same-date hotel deep link
+    # 3. Trip.com localized same-date round-trip flight & hotel deep links (kr.trip.com / tw.trip.com)
+    trip_host = "kr.trip.com" if deal.market == "kr" else "tw.trip.com"
+    trip_flight_params: Dict[str, str] = {
+        "dcity": deal.origin.lower(),
+        "acity": deal.destination.lower(),
+        "ddate": deal.depart_date,
+        "rdate": deal.return_date,
+        "flighttype": "rt",
+        "triptype": "rt",
+        "class": "y",
+        "quantity": "1",
+        "locale": market_cfg.trip_locale,
+        "curr": market_cfg.currency,
+    }
+    if creds.trip_alliance_id:
+        trip_flight_params["Allianceid"] = creds.trip_alliance_id
+    if creds.trip_sid:
+        trip_flight_params["SID"] = creds.trip_sid
+    trip_flight_url = f"https://{trip_host}/flights/showfarefirst?{urlencode(trip_flight_params)}"
+
     trip_params: Dict[str, str] = {
         "checkin": deal.depart_date,
         "checkout": deal.return_date,
@@ -78,19 +97,24 @@ def build_affiliate_links(deal: FlightDeal, creds: SharedCredentials) -> Dict[st
         trip_params["Allianceid"] = creds.trip_alliance_id
     if creds.trip_sid:
         trip_params["SID"] = creds.trip_sid
-    trip_url = f"https://www.trip.com/hotels/list?{urlencode(trip_params)}"
+    trip_url = f"https://{trip_host}/hotels/list?{urlencode(trip_params)}"
 
-    # 4. Klook same-date activities / airport transfer / eSIM deep link
-    klook_params: Dict[str, str] = {
-        "query": city_en,
-        "start_date": deal.depart_date,
-        "end_date": deal.return_date,
-    }
+    # 4. Klook (use direct KLOOK_AID deep link if configured, otherwise active Travelpayouts tracked link!)
     if creds.klook_aid:
-        klook_params["aid"] = creds.klook_aid
-    klook_url = f"https://www.klook.com/{market_cfg.klook_lang}/search/result/?{urlencode(klook_params)}"
+        klook_params: Dict[str, str] = {
+            "query": city_en,
+            "start_date": deal.depart_date,
+            "end_date": deal.return_date,
+            "aid": creds.klook_aid,
+        }
+        klook_url = f"https://www.klook.com/{market_cfg.klook_lang}/search/result/?{urlencode(klook_params)}"
+    else:
+        klook_url = creds.klook_tp_url
 
-    # 5. Bio site deep anchor URL
+    # 5. Airalo eSIM (active Travelpayouts tracked link — 12% commission, 30-day cookie)
+    airalo_url = creds.airalo_tp_url
+
+    # 6. Bio site deep anchor URL (internal archive only; never placed in public posts)
     deal_id = (
         f"{deal.market}-{deal.episode_label.lstrip('#')}-"
         f"{deal.origin.lower()}-{deal.destination.lower()}-{deal.depart_date.replace('-', '')}"
@@ -102,9 +126,14 @@ def build_affiliate_links(deal: FlightDeal, creds: SharedCredentials) -> Dict[st
     links = {
         "bio": bio_url,
         "flight": flight_url,
+        "trip_flight": trip_flight_url,
         "agoda": agoda_url,
         "trip": trip_url,
         "klook": klook_url,
+        "airalo": airalo_url,
+        # Tracking flags so copywriter only surfaces revenue-tracked links!
+        "has_agoda_tracking": "1" if creds.agoda_cid else "",
+        "has_trip_tracking": "1" if creds.trip_alliance_id else "",
     }
     deal.links = links
     return links

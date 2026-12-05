@@ -403,13 +403,180 @@ def _render_boarding_pass(deal: FlightDeal, width: int, height: int, out_path: P
     )
     _draw_centered_text(draw, mid_cx, bc_y + bc_h + (52 if not is_tall else 64), cta_text, f_cta, accent)
 
-    # Subtle bottom watermark on dark canvas
-    footer_note = f"{cfg.brand_name}  |  {cfg.handle}  |  syctw.github.io/100ptofly-autopilot"
+    # Subtle bottom watermark on dark canvas (strictly brand-only, no personal GitHub username)
+    footer_note = f"{cfg.brand_name}  |  {cfg.handle}  |  YouTube {cfg.youtube_handle}"
     _draw_centered_text(draw, width / 2, card_y1 + (28 if not is_tall else 48), footer_note, f_small, (160, 182, 214))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(out_path, format="JPEG", quality=94, optimize=True)
     logger.info("Generated boarding pass card: %s (%dx%d)", out_path, width, height)
+    return out_path
+
+
+def render_video_hook_overlay(
+    deal: FlightDeal, out_path: Path, *, transparent_bg: bool = False
+) -> Path:
+    """Render Scene 1 (0-3.2s) high-impact 9:16 price-shock hook slide or transparent overlay."""
+    width, height = 1080, 1920
+    cfg = MARKETS[deal.market]
+    accent = cfg.accent_color
+    disc_int = int(round(deal.discount_pct))
+    price_str = format_price(deal.price, deal.market)
+
+    if transparent_bg:
+        img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img, "RGBA")
+        # Subtle dark top/bottom scrim for readability over real travel video footage
+        draw.rectangle([0, 0, width, height], fill=(9, 20, 38, 125))
+    else:
+        img = _create_gradient_bg(width, height, (9, 20, 38), (22, 48, 92)).convert("RGBA")
+        draw = ImageDraw.Draw(img, "RGBA")
+        for radius in (320, 520, 720):
+            draw.ellipse(
+                [width // 2 - radius, height // 2 - radius, width // 2 + radius, height // 2 + radius],
+                outline=(accent[0], accent[1], accent[2], 38),
+                width=3,
+            )
+
+    f_kicker = _load_font(deal.market, 46, bold=True)
+    f_route = _load_font(deal.market, 86, bold=True)
+    f_price = _load_font(deal.market, 134, bold=True)
+    f_sub = _load_font(deal.market, 44, bold=True)
+    f_badge = _load_font(deal.market, 50, bold=True)
+
+    # Top flashing discount pill
+    pill_text = f"SPECIAL FARE  -{disc_int}% OFF"
+    pb = draw.textbbox((0, 0), pill_text, font=f_badge)
+    pw = (pb[2] - pb[0]) + 84
+    draw.rounded_rectangle(
+        [(width - pw) / 2, 420, (width + pw) / 2, 514],
+        radius=47,
+        fill=accent,
+    )
+    _draw_centered_text(draw, width / 2, 434, pill_text, f_badge, (255, 255, 255))
+
+    # Episode + Brand kicker
+    kicker = f"{cfg.brand_name}  {deal.episode_label}"
+    _draw_centered_text(draw, width / 2, 570, kicker, f_kicker, (215, 230, 252))
+
+    # Route headline with bold stroke shadow
+    route_text = f"{deal.origin_city}  →  {deal.dest_city}"
+    _draw_centered_text(draw, width / 2 + 3, 675 + 3, route_text, f_route, (0, 0, 0))
+    _draw_centered_text(draw, width / 2, 675, route_text, f_route, (255, 255, 255))
+
+    # Massive price card
+    draw.rounded_rectangle(
+        [86, 845, width - 86, 1085],
+        radius=42,
+        fill=(10, 18, 34, 225),
+        outline=(255, 214, 102, 230),
+        width=5,
+    )
+    _draw_centered_text(draw, width / 2, 882, price_str, f_price, (255, 214, 102))
+
+    # PTO Hook pill
+    if deal.market == "tw":
+        pto_line = f"請 {deal.pto_days} 天特休爽玩 {deal.trip_days} 天 • {deal.airline_name}"
+    else:
+        pto_line = f"연차 {deal.pto_days}일로 {deal.nights}박 {deal.trip_days}일 • {deal.airline_name}"
+    _draw_centered_text(draw, width / 2, 1145, pto_line, f_sub, (240, 246, 255))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if transparent_bg:
+        img.save(out_path, format="PNG")
+    else:
+        img.convert("RGB").save(out_path, format="JPEG", quality=93)
+    return out_path
+
+
+def render_video_cta_overlay(
+    deal: FlightDeal, out_path: Path, *, transparent_bg: bool = False
+) -> Path:
+    """Render Scene 3 (outro CTA) 9:16 YouTube subscribe & booking funnel slide."""
+    width, height = 1080, 1920
+    cfg = MARKETS[deal.market]
+    accent = cfg.accent_color
+
+    if transparent_bg:
+        img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img, "RGBA")
+        draw.rectangle([0, 0, width, height], fill=(9, 20, 38, 165))
+    else:
+        img = _create_gradient_bg(width, height, (12, 26, 52), (9, 18, 34)).convert("RGBA")
+        draw = ImageDraw.Draw(img, "RGBA")
+
+    f_title = _load_font(deal.market, 64, bold=True)
+    f_sub = _load_font(deal.market, 42, bold=True)
+    f_yt = _load_font(deal.market, 48, bold=True)
+    f_small = _load_font(deal.market, 34, bold=False)
+
+    # Vector airplane emblem at top
+    _draw_vector_airplane(draw, width / 2, 560, scale=64, color=accent)
+
+    if deal.market == "tw":
+        headline = "每天第一手國際線跳水機票"
+        subline = "同日期機票＋飯店連結都在下方資訊欄 👇"
+        yt_btn = f"▶ 訂閱 YouTube  {cfg.youtube_handle}"
+    else:
+        headline = "매일 국제선 초특가 자동 알림"
+        subline = "동일 일정 항공권·숙소 링크는 아래 설명란 👇"
+        yt_btn = f"▶ 유튜브 구독  {cfg.youtube_handle}"
+
+    _draw_centered_text(draw, width / 2, 680, cfg.brand_name, f_title, (255, 255, 255))
+    _draw_centered_text(draw, width / 2, 790, headline, f_sub, (255, 214, 102))
+
+    # Red YouTube Subscribe CTA Pill
+    draw.rounded_rectangle(
+        [110, 930, width - 110, 1056],
+        radius=63,
+        fill=(255, 0, 51, 245),
+    )
+    _draw_centered_text(draw, width / 2, 962, yt_btn, f_yt, (255, 255, 255))
+
+    _draw_centered_text(draw, width / 2, 1135, subline, f_small, (215, 230, 252))
+    _draw_centered_text(draw, width / 2, 1210, f"Instagram / Threads  {cfg.handle}", f_small, (160, 182, 214))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if transparent_bg:
+        img.save(out_path, format="PNG")
+    else:
+        img.convert("RGB").save(out_path, format="JPEG", quality=93)
+    return out_path
+
+
+def render_subtitle_banner(text: str, market_code: str, out_path: Path) -> Path:
+    """Render a bold, high-contrast transparent PNG kinetic subtitle banner (1080x220)."""
+    width, height = 1080, 220
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    font = _load_font(market_code, 46, bold=True)
+
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    if tw > width - 120:
+        font = _load_font(market_code, 36, bold=True)
+        bbox = draw.textbbox((0, 0), text, font=font)
+        tw = bbox[2] - bbox[0]
+        th = bbox[3] - bbox[1]
+
+    pad_x, pad_y = 44, 24
+    box_w = min(width - 48, tw + pad_x * 2)
+    box_h = th + pad_y * 2
+    x0 = (width - box_w) / 2
+    y0 = (height - box_h) / 2
+
+    draw.rounded_rectangle(
+        [x0, y0, x0 + box_w, y0 + box_h],
+        radius=28,
+        fill=(9, 18, 34, 225),
+        outline=(255, 214, 102, 210),
+        width=3,
+    )
+    _draw_centered_text(draw, width / 2, y0 + pad_y - 4, text, font, (255, 255, 255))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, format="PNG")
     return out_path
 
 

@@ -93,6 +93,11 @@ jobs:
           R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
           R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
           BIO_SITE_URL: ${{ vars.BIO_SITE_URL || 'https://syctw.github.io/100ptofly-autopilot/' }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID_TW: ${{ vars.ELEVENLABS_VOICE_ID_TW }}
+          ELEVENLABS_VOICE_ID_KR: ${{ vars.ELEVENLABS_VOICE_ID_KR }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
           # Taiwan market isolated secrets (TW_*)
           TW_THREADS_ACCESS_TOKEN: ${{ secrets.TW_THREADS_ACCESS_TOKEN }}

@@ -13,7 +13,13 @@ from unittest.mock import patch
 from PIL import Image
 
 from src.affiliates import build_affiliate_links, sync_deals_json
-from src.card_generator import generate_boarding_pass_cards
+from src.card_generator import (
+    generate_boarding_pass_cards,
+    render_subtitle_banner,
+    render_video_cta_overlay,
+    render_video_hook_overlay,
+)
+from src.video_generator import _pick_bgm_track
 from src.config import SharedCredentials, load_market_credentials
 from src.copywriter import build_copy_bundle
 from src.db import AutopilotDB
@@ -124,6 +130,15 @@ class AutopilotTestSuite(unittest.TestCase):
                     self.assertEqual(im45.size, (1080, 1350))
                 with Image.open(cards.card_9x16_path) as im916:
                     self.assertEqual(im916.size, (1080, 1920))
+
+                hook_img = render_video_hook_overlay(deal, Path(tmp) / f"{market}_hook.jpg", transparent_bg=False)
+                cta_img = render_video_cta_overlay(deal, Path(tmp) / f"{market}_cta.png", transparent_bg=True)
+                sub_img = render_subtitle_banner("ICN→NRT ₩219,000 (-39%)", market, Path(tmp) / f"{market}_sub.png")
+                self.assertTrue(hook_img.exists() and cta_img.exists() and sub_img.exists())
+
+            bgm = _pick_bgm_track("kr-001")
+            self.assertIsNotNone(bgm)
+            self.assertTrue(bgm.exists())
 
     def test_r2_sigv4_signing(self) -> None:
         fixed_dt = datetime(2026, 12, 5, 12, 0, 0, tzinfo=timezone.utc)

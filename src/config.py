@@ -57,7 +57,7 @@ MARKETS: Dict[str, MarketConfig] = {
         agoda_hl="zh-tw",
         trip_locale="zh-TW",
         klook_lang="zh-TW",
-        tts_voice="zh-TW-HsiaoChenNeural",
+        tts_voice="zh-TW-YunJheNeural",
         youtube_handle="@100ptofly_tw",
         youtube_channel_url="https://www.youtube.com/@100ptofly_tw/shorts",
         accent_color=(255, 107, 74),  # Warm coral
@@ -77,7 +77,7 @@ MARKETS: Dict[str, MarketConfig] = {
         agoda_hl="ko-kr",
         trip_locale="ko-KR",
         klook_lang="ko",
-        tts_voice="ko-KR-SunHiNeural",
+        tts_voice="ko-KR-HyunsuMultilingualNeural",
         youtube_handle="@100ptofly_kr",
         youtube_channel_url="https://www.youtube.com/@100ptofly_kr/shorts",
         accent_color=(79, 129, 255),  # Vivid cobalt
@@ -318,6 +318,11 @@ class SharedCredentials:
     r2_bucket_name: str
     r2_public_base_url: str
     bio_site_url: str
+    pexels_api_key: str = ""
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id_tw: str = ""
+    elevenlabs_voice_id_kr: str = ""
+    openai_api_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -365,6 +370,11 @@ def load_shared_credentials() -> SharedCredentials:
         r2_bucket_name=_env("R2_BUCKET_NAME"),
         r2_public_base_url=_env("R2_PUBLIC_BASE_URL").rstrip("/"),
         bio_site_url=_env("BIO_SITE_URL", DEFAULT_BIO_SITE_URL),
+        pexels_api_key=_env("PEXELS_API_KEY"),
+        elevenlabs_api_key=_env("ELEVENLABS_API_KEY"),
+        elevenlabs_voice_id_tw=_env("ELEVENLABS_VOICE_ID_TW", "21m00Tcm4TlvDq8ikWAM"),
+        elevenlabs_voice_id_kr=_env("ELEVENLABS_VOICE_ID_KR", "EXAVITQu4vr4xnSDxMaL"),
+        openai_api_key=_env("OPENAI_API_KEY"),
     )
 
 

@@ -129,7 +129,9 @@ def run_market(
         )
         video_path: Optional[Path] = None
         if need_video:
-            video_path = generate_short_video(deal, cards.card_9x16_path, copy.tts_script, OUTPUT_DIR)
+            video_path = generate_short_video(
+                deal, cards.card_9x16_path, copy.tts_script, OUTPUT_DIR, creds=shared
+            )
 
         # 3. Upload assets to Cloudflare R2 (for IG / Threads public HTTPS URLs + Bio Site)
         card_4x5_url = ""

@@ -14,6 +14,8 @@ from .config import (
     DEDUP_HOURS,
     DEFAULT_DESTINATIONS_BY_MARKET,
     DEFAULT_MIN_DISCOUNT_PCT,
+    DESTINATIONS,
+    DOMESTIC_AIRPORTS,
     MARKETS,
     MarketConfig,
     get_airline_name,
@@ -97,6 +99,22 @@ def count_pto_weekdays(depart_str: str, return_str: str) -> Tuple[int, int, int]
     # keep exact weekday count clamped to >=1 for clear PTO communication.
     pto_days = max(1, min(weekdays, trip_days))
     return trip_days, nights, pto_days
+
+
+def is_domestic_destination(market_code: str, destination: str, destination_airport: str = "") -> bool:
+    """Return True if the destination belongs to the same country as `market_code`."""
+    domestic_set = DOMESTIC_AIRPORTS.get(market_code, set())
+    dest = (destination or "").upper()
+    dest_ap = (destination_airport or "").upper()
+    if dest in domestic_set or (dest_ap and dest_ap in domestic_set):
+        return True
+    info = DESTINATIONS.get(dest)
+    if info:
+        if market_code == "tw" and info.country_tw == "台灣":
+            return True
+        if market_code == "kr" and info.country_kr == "대한민국":
+            return True
+    return False
 
 
 def _parse_iso_date(raw: Optional[str]) -> Optional[str]:
@@ -257,7 +275,11 @@ def fetch_best_deals(
     for item in raw_tickets:
         origin = str(item.get("origin") or "").upper()
         dest = str(item.get("destination") or "").upper()
+        dest_ap = str(item.get("destination_airport") or dest).upper()
         if not origin or not dest or origin == dest:
+            continue
+        # Strictly international flights only (exclude domestic routes like PUS/SEL -> CJU or TPE -> KHH)
+        if is_domestic_destination(market_code, dest, dest_ap):
             continue
 
         price_val = item.get("price") or item.get("value")

@@ -17,7 +17,7 @@ from src.card_generator import generate_boarding_pass_cards
 from src.config import SharedCredentials, load_market_credentials
 from src.copywriter import build_copy_bundle
 from src.db import AutopilotDB
-from src.fetcher import make_demo_deal
+from src.fetcher import is_domestic_destination, make_demo_deal
 from src.main import main as cli_main
 from src.publishers.instagram import resolve_instagram_host
 from src.publishers.threads import publish_threads
@@ -194,6 +194,17 @@ class AutopilotTestSuite(unittest.TestCase):
         )
         self.assertTrue(oauth_hdr.startswith("OAuth "))
         self.assertIn("oauth_signature=", oauth_hdr)
+
+    def test_international_only_excludes_domestic_routes(self) -> None:
+        for dom_kr in ("CJU", "PUS", "GMP", "TAE", "ICN", "SEL"):
+            self.assertTrue(is_domestic_destination("kr", dom_kr))
+        for intl_kr in ("NRT", "KIX", "FUK", "TPE", "BKK", "DAD", "SIN"):
+            self.assertFalse(is_domestic_destination("kr", intl_kr))
+
+        for dom_tw in ("KHH", "TSA", "RMQ", "MZG", "KNH", "TPE"):
+            self.assertTrue(is_domestic_destination("tw", dom_tw))
+        for intl_tw in ("NRT", "KIX", "ICN", "CJU", "BKK", "DAD"):
+            self.assertFalse(is_domestic_destination("tw", intl_tw))
 
     def test_cli_demo_dry_run_both_markets(self) -> None:
         rc = cli_main(["--market", "all", "--demo", "--dry-run", "--skip-video"])

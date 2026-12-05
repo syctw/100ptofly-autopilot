@@ -285,6 +285,18 @@ DEFAULT_DESTINATIONS_BY_MARKET: Dict[str, Tuple[str, ...]] = {
     ),
 }
 
+# Domestic airport codes per market (excluded so autopilot strictly publishes INTERNATIONAL flights)
+DOMESTIC_AIRPORTS: Dict[str, set[str]] = {
+    "tw": {
+        "TPE", "TSA", "KHH", "RMQ", "TNN", "HUN", "TTT", "CYI",
+        "MZG", "KNH", "LZN", "MFK", "GNI", "KYD", "CMJ", "WOT", "PIF",
+    },
+    "kr": {
+        "ICN", "GMP", "SEL", "PUS", "CJU", "TAE", "CJJ", "KWJ",
+        "MWX", "RSU", "USN", "KUV", "HIN", "KPO", "WJU", "YNY",
+    },
+}
+
 
 @dataclass(frozen=True)
 class SharedCredentials:

@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-05T14:32:53.302926+00:00",
+  "updated_at": "2026-12-05T14:41:21.262440+00:00",
   "markets": {
     "tw": {
       "brand": "特休的100種飛法",
@@ -21,6 +21,42 @@
     }
   },
   "deals": [
+    {
+      "id": "kr-003-sel-gum-20270302",
+      "market": "kr",
+      "brand": "연차 쓰는 100가지 비행",
+      "handle": "@100ptofly.kr",
+      "episode": "#003",
+      "origin": "SEL",
+      "origin_city": "서울",
+      "destination": "GUM",
+      "dest_city": "괌",
+      "dest_country": "괌",
+      "depart_date": "2027-03-02",
+      "return_date": "2027-03-08",
+      "trip_days": 7,
+      "nights": 6,
+      "pto_days": 5,
+      "price": 253548,
+      "price_formatted": "₩253,548",
+      "baseline_price": 389419,
+      "baseline_formatted": "₩389,419",
+      "discount_pct": 34.9,
+      "currency": "KRW",
+      "airline": "RS",
+      "airline_name": "에어서울",
+      "is_direct": true,
+      "card_image_url": "https://pub-346deb649f794441b4d5183f983e12be.r2.dev/cards/kr/kr-003-sel-gum-20270302_4x5.jpg",
+      "youtube_url": "https://youtube.com/shorts/E5qZRLwF07I",
+      "links": {
+        "bio": "https://syctw.github.io/100ptofly-autopilot/?lang=kr#kr-003-sel-gum-20270302",
+        "flight": "https://www.aviasales.com/search/ICN0203GUM08031?t=LJ18040155001804035600000275ICNGUM18044844001804498200000290GUMICN_2ddf092c8c41c16cb3646284139e1e64_15825&search_date=01122026&expected_price_uuid=01a233e2-5346-8030-ee63-80cf346844ee&static_fare_key=TY%7CP0%7CH1%7CL1_1_20%7CCH0%7CR0%7CTBC1&itinerary_key=UBQAWvSmLYvptKZ_en0ONw&origin_airports=0&destination_airports=1&expected_price_source=share&expected_price_currency=krw&expected_price=253548&marker=817281&currency=krw&locale=ko-kr",
+        "agoda": "https://www.agoda.com/partners/partnersearch.aspx?pcs=1&checkIn=2027-03-02&los=6&rooms=1&adults=2&currency=KRW&hl=ko-kr&city=16915",
+        "trip": "https://www.trip.com/hotels/list?checkin=2027-03-02&checkout=2027-03-08&curr=KRW&locale=ko-KR&city=734",
+        "klook": "https://www.klook.com/ko/search/result/?query=Guam&start_date=2027-03-02&end_date=2027-03-08"
+      },
+      "published_at": "2026-12-05T14:41:21.262440+00:00"
+    },
     {
       "id": "kr-002-pus-bjs-20270112",
       "market": "kr",

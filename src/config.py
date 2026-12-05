@@ -351,6 +351,9 @@ class MarketPlatformCredentials:
     ig_access_token: str
     ig_user_id: str
     ig_media_type: str  # IMAGE (4:5) or REELS (9:16)
+    # Facebook Brand Page (strictly dedicated Brand Page ID, NEVER personal profile)
+    fb_page_id: str
+    fb_page_access_token: str
     # YouTube Shorts
     youtube_client_id: str
     youtube_client_secret: str
@@ -407,6 +410,8 @@ def load_market_credentials(market_code: str) -> MarketPlatformCredentials:
         ig_access_token=_env(f"{p}_IG_ACCESS_TOKEN"),
         ig_user_id=_env(f"{p}_IG_USER_ID"),
         ig_media_type=(_env(f"{p}_IG_MEDIA_TYPE", "IMAGE") or "IMAGE").upper(),
+        fb_page_id=_env(f"{p}_FB_PAGE_ID"),
+        fb_page_access_token=_env(f"{p}_FB_PAGE_ACCESS_TOKEN"),
         youtube_client_id=_env(f"{p}_YOUTUBE_CLIENT_ID"),
         youtube_client_secret=_env(f"{p}_YOUTUBE_CLIENT_SECRET"),
         youtube_refresh_token=_env(f"{p}_YOUTUBE_REFRESH_TOKEN"),

@@ -115,6 +115,8 @@ jobs:
           TW_IG_ACCESS_TOKEN: ${{ secrets.TW_IG_ACCESS_TOKEN }}
           TW_IG_USER_ID: ${{ secrets.TW_IG_USER_ID }}
           TW_IG_MEDIA_TYPE: ${{ vars.TW_IG_MEDIA_TYPE || 'IMAGE' }}
+          TW_FB_PAGE_ID: ${{ secrets.TW_FB_PAGE_ID }}
+          TW_FB_PAGE_ACCESS_TOKEN: ${{ secrets.TW_FB_PAGE_ACCESS_TOKEN }}
           TW_YOUTUBE_CLIENT_ID: ${{ secrets.TW_YOUTUBE_CLIENT_ID }}
           TW_YOUTUBE_CLIENT_SECRET: ${{ secrets.TW_YOUTUBE_CLIENT_SECRET }}
           TW_YOUTUBE_REFRESH_TOKEN: ${{ secrets.TW_YOUTUBE_REFRESH_TOKEN }}
@@ -132,6 +134,8 @@ jobs:
           KR_IG_ACCESS_TOKEN: ${{ secrets.KR_IG_ACCESS_TOKEN }}
           KR_IG_USER_ID: ${{ secrets.KR_IG_USER_ID }}
           KR_IG_MEDIA_TYPE: ${{ vars.KR_IG_MEDIA_TYPE || 'IMAGE' }}
+          KR_FB_PAGE_ID: ${{ secrets.KR_FB_PAGE_ID }}
+          KR_FB_PAGE_ACCESS_TOKEN: ${{ secrets.KR_FB_PAGE_ACCESS_TOKEN }}
           KR_YOUTUBE_CLIENT_ID: ${{ secrets.KR_YOUTUBE_CLIENT_ID }}
           KR_YOUTUBE_CLIENT_SECRET: ${{ secrets.KR_YOUTUBE_CLIENT_SECRET }}
           KR_YOUTUBE_REFRESH_TOKEN: ${{ secrets.KR_YOUTUBE_REFRESH_TOKEN }}

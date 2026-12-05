@@ -29,6 +29,7 @@ from .config import (
 from .copywriter import build_copy_bundle
 from .db import AutopilotDB
 from .fetcher import FlightDeal, fetch_best_deals, make_demo_deal
+from .publishers.facebook_page import publish_facebook_page
 from .publishers.instagram import publish_instagram
 from .publishers.threads import publish_threads
 from .publishers.tiktok import publish_tiktok
@@ -38,7 +39,7 @@ from .r2_uploader import R2Uploader
 from .trend_engine import build_trend_copy_bundle, fetch_best_trend
 from .video_generator import generate_short_video, generate_trend_assets_and_video
 
-ALL_PLATFORMS = ("threads", "instagram", "youtube", "tiktok", "x")
+ALL_PLATFORMS = ("threads", "instagram", "facebook", "youtube", "tiktok", "x")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -143,7 +144,7 @@ def run_market(
             card_4x5_url = r2.upload_file(cards.card_4x5_path, f"{key_prefix}_4x5.jpg")
             if video_path and market_creds.ig_media_type == "REELS" and "instagram" in platforms:
                 video_url = r2.upload_file(video_path, f"{key_prefix}_9x16.mp4")
-        elif not dry_run and ("threads" in platforms or "instagram" in platforms):
+        elif not dry_run and ("threads" in platforms or "instagram" in platforms or "facebook" in platforms):
             logger.warning(
                 "[%s] R2 is not configured — Threads/Instagram image uploads require public HTTPS URLs.",
                 market_code.upper(),
@@ -197,6 +198,18 @@ def run_market(
             except Exception as exc:
                 logger.exception("[%s] Instagram publish failed", market_code.upper())
                 results["instagram"] = {"status": "error", "error": str(exc)}
+
+        if "facebook" in platforms:
+            try:
+                results["facebook"] = publish_facebook_page(
+                    market_creds,
+                    copy,
+                    image_url=card_4x5_url,
+                    dry_run=dry_run,
+                )
+            except Exception as exc:
+                logger.exception("[%s] Facebook Page publish failed", market_code.upper())
+                results["facebook"] = {"status": "error", "error": str(exc)}
 
         if "tiktok" in platforms:
             try:
@@ -339,6 +352,15 @@ def run_trend_market(
         except Exception as exc:
             logger.exception("[%s] Trend Instagram publish failed", market_code.upper())
             results["instagram"] = {"status": "error", "error": str(exc)}
+
+    if "facebook" in platforms:
+        try:
+            results["facebook"] = publish_facebook_page(
+                market_creds, copy, image_url=card_4x5_url, dry_run=dry_run
+            )
+        except Exception as exc:
+            logger.exception("[%s] Trend Facebook Page publish failed", market_code.upper())
+            results["facebook"] = {"status": "error", "error": str(exc)}
 
     if "tiktok" in platforms:
         try:

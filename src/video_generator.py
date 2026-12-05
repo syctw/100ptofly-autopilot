@@ -180,6 +180,79 @@ def _fetch_pexels_portrait_video(deal: FlightDeal, api_key: str, dest_mp4: Path)
     return None
 
 
+LANDMARK_QUERIES = {
+    "TYO": "Tokyo Shibuya night", "NRT": "Tokyo Tower night", "HND": "Tokyo Sensoji night",
+    "OSA": "Osaka Dotonbori night", "KIX": "Osaka Dotonbori night",
+    "FUK": "Fukuoka Nakasu night", "OKA": "Okinawa beach ocean", "CTS": "Sapporo snow city", "SPK": "Sapporo night",
+    "NGO": "Nagoya Castle Japan", "SDJ": "Sendai Japan", "TAK": "Takamatsu Japan",
+    "TPE": "Taipei 101 skyline night", "KHH": "Kaohsiung skyline",
+    "BKK": "Bangkok Wat Arun sunset", "DMK": "Bangkok skyline night", "CNX": "Chiang Mai temple", "HKT": "Phuket beach Thailand",
+    "DAD": "Da Nang Dragon Bridge", "SGN": "Ho Chi Minh City skyline", "HAN": "Hanoi Old Quarter", "CXR": "Nha Trang beach", "PQC": "Phu Quoc sunset",
+    "HKG": "Hong Kong Victoria Harbour night", "MFM": "Macau skyline night",
+    "SIN": "Singapore Marina Bay Sands night", "KUL": "Kuala Lumpur Petronas Towers night", "BKI": "Kota Kinabalu sunset",
+    "CEB": "Cebu beach Philippines", "MNL": "Manila skyline", "DPS": "Bali temple sunset",
+    "GUM": "Guam Tumon beach", "SYD": "Sydney Opera House sunset", "LAX": "Los Angeles sunset", "CDG": "Paris Eiffel Tower night",
+}
+
+
+def _fetch_wikimedia_landmark_photo(deal: FlightDeal, dest_jpg: Path) -> Optional[Path]:
+    """Zero-API-key free CC-licensed landmark photo fetcher via Wikimedia Commons API."""
+    dest_code = deal.destination.upper()
+    dest_info = DESTINATIONS.get(dest_code)
+    city_en = dest_info.en if dest_info else dest_code
+    query = LANDMARK_QUERIES.get(dest_code, f"{city_en} skyline")
+
+    headers = {"User-Agent": "100ptofly-autopilot/1.0 (https://github.com/syctw/100ptofly-autopilot)"}
+    try:
+        resp = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            headers=headers,
+            params={
+                "action": "query",
+                "format": "json",
+                "generator": "search",
+                "gsrsearch": f"{query} filetype:bitmap",
+                "gsrnamespace": 6,
+                "gsrlimit": 6,
+                "prop": "imageinfo",
+                "iiprop": "url|size|mime",
+                "iiurlwidth": 1440,
+            },
+            timeout=18,
+        )
+        if resp.status_code != 200:
+            return None
+        pages = resp.json().get("query", {}).get("pages", {})
+        candidates = []
+        for p in pages.values():
+            ii_list = p.get("imageinfo") or []
+            if not ii_list:
+                continue
+            ii = ii_list[0]
+            mime = str(ii.get("mime", ""))
+            if mime not in ("image/jpeg", "image/png"):
+                continue
+            w = int(ii.get("width") or 0)
+            h = int(ii.get("height") or 0)
+            img_url = ii.get("thumburl") or ii.get("url")
+            if not img_url or w < 800 or h < 600:
+                continue
+            # Prefer portrait or high-res photos
+            portrait_bonus = 1 if h >= w else 0
+            candidates.append((portrait_bonus, h * w, img_url))
+
+        candidates.sort(reverse=True)
+        for _, _, img_url in candidates[:3]:
+            dl = requests.get(img_url, headers=headers, timeout=25)
+            if dl.status_code == 200 and len(dl.content) > 40_000:
+                dest_jpg.write_bytes(dl.content)
+                logger.info("Downloaded Wikimedia landmark photo (%s, %.1f KB)", query, len(dl.content) / 1024)
+                return dest_jpg
+    except Exception as exc:
+        logger.warning("Wikimedia landmark photo lookup (%s) failed: %s", query, exc)
+    return None
+
+
 def _pick_bgm_track(seed_text: str) -> Optional[Path]:
     if not BGM_DIR.exists():
         return None
@@ -259,22 +332,27 @@ def generate_short_video(
     voice_dur = _probe_audio_duration(audio_path) if has_voice else 12.0
     total_dur = max(11.0, voice_dur + 1.0)
 
-    # 2. Fetch optional live Pexels portrait travel clip
+    # 2. Fetch optional live Pexels portrait travel clip, or zero-key Wikimedia landmark photo
     pexels_clip = _fetch_pexels_portrait_video(
         deal, creds.pexels_api_key if creds else "", pexels_raw
     )
     use_live_bg = pexels_clip is not None
+    landmark_photo: Optional[Path] = None
+    if not use_live_bg:
+        landmark_photo = _fetch_wikimedia_landmark_photo(deal, market_out / f"{slug}_landmark.jpg")
 
     # 3. Render 3-scene visual assets + 3 kinetic subtitle PNGs
     hook_path = render_video_hook_overlay(
         deal,
         market_out / f"{slug}_hook.{'png' if use_live_bg else 'jpg'}",
         transparent_bg=use_live_bg,
+        bg_photo_path=landmark_photo,
     )
     cta_path = render_video_cta_overlay(
         deal,
         market_out / f"{slug}_cta.{'png' if use_live_bg else 'jpg'}",
         transparent_bg=use_live_bg,
+        bg_photo_path=landmark_photo,
     )
     sub_beats = _build_subtitle_beats(deal)
     sub_paths = [

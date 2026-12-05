@@ -413,8 +413,25 @@ def _render_boarding_pass(deal: FlightDeal, width: int, height: int, out_path: P
     return out_path
 
 
+def _cover_crop_bg(photo_path: Path, width: int, height: int) -> Image.Image:
+    """Resize and center-crop a real destination photo to fill (width, height)."""
+    with Image.open(photo_path) as src:
+        rgb = src.convert("RGB")
+        sw, sh = rgb.size
+        scale = max(width / max(1, sw), height / max(1, sh))
+        nw, nh = int(round(sw * scale)), int(round(sh * scale))
+        resized = rgb.resize((nw, nh), Image.Resampling.LANCZOS)
+        left = (nw - width) // 2
+        top = (nh - height) // 2
+        return resized.crop((left, top, left + width, top + height)).convert("RGBA")
+
+
 def render_video_hook_overlay(
-    deal: FlightDeal, out_path: Path, *, transparent_bg: bool = False
+    deal: FlightDeal,
+    out_path: Path,
+    *,
+    transparent_bg: bool = False,
+    bg_photo_path: Optional[Path] = None,
 ) -> Path:
     """Render Scene 1 (0-3.2s) high-impact 9:16 price-shock hook slide or transparent overlay."""
     width, height = 1080, 1920
@@ -426,8 +443,12 @@ def render_video_hook_overlay(
     if transparent_bg:
         img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img, "RGBA")
-        # Subtle dark top/bottom scrim for readability over real travel video footage
         draw.rectangle([0, 0, width, height], fill=(9, 20, 38, 125))
+    elif bg_photo_path and Path(bg_photo_path).exists():
+        img = _cover_crop_bg(Path(bg_photo_path), width, height)
+        draw = ImageDraw.Draw(img, "RGBA")
+        # Cinematic dark blue-black scrim so typography pops sharply over real landmark photography
+        draw.rectangle([0, 0, width, height], fill=(9, 18, 36, 138))
     else:
         img = _create_gradient_bg(width, height, (9, 20, 38), (22, 48, 92)).convert("RGBA")
         draw = ImageDraw.Draw(img, "RGBA")
@@ -490,7 +511,11 @@ def render_video_hook_overlay(
 
 
 def render_video_cta_overlay(
-    deal: FlightDeal, out_path: Path, *, transparent_bg: bool = False
+    deal: FlightDeal,
+    out_path: Path,
+    *,
+    transparent_bg: bool = False,
+    bg_photo_path: Optional[Path] = None,
 ) -> Path:
     """Render Scene 3 (outro CTA) 9:16 YouTube subscribe & booking funnel slide."""
     width, height = 1080, 1920
@@ -501,6 +526,10 @@ def render_video_cta_overlay(
         img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img, "RGBA")
         draw.rectangle([0, 0, width, height], fill=(9, 20, 38, 165))
+    elif bg_photo_path and Path(bg_photo_path).exists():
+        img = _cover_crop_bg(Path(bg_photo_path), width, height)
+        draw = ImageDraw.Draw(img, "RGBA")
+        draw.rectangle([0, 0, width, height], fill=(9, 18, 36, 175))
     else:
         img = _create_gradient_bg(width, height, (12, 26, 52), (9, 18, 34)).convert("RGBA")
         draw = ImageDraw.Draw(img, "RGBA")

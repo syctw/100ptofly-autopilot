@@ -1,0 +1,340 @@
+"""Main CLI orchestrator for the TW + KR dual-market x 5-platform flight deal autopilot."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+try:
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover
+    def load_dotenv() -> bool:
+        return False
+
+from .affiliates import build_affiliate_links, sync_deals_json
+from .card_generator import generate_boarding_pass_cards
+from .config import (
+    DEFAULT_MIN_DISCOUNT_PCT,
+    MARKETS,
+    OUTPUT_DIR,
+    format_price,
+    load_market_credentials,
+    load_shared_credentials,
+)
+from .copywriter import build_copy_bundle
+from .db import AutopilotDB
+from .fetcher import FlightDeal, fetch_best_deals, make_demo_deal
+from .publishers.instagram import publish_instagram
+from .publishers.threads import publish_threads
+from .publishers.tiktok import publish_tiktok
+from .publishers.x_twitter import publish_x
+from .publishers.youtube import publish_youtube_shorts
+from .r2_uploader import R2Uploader
+from .video_generator import generate_short_video
+
+ALL_PLATFORMS = ("threads", "instagram", "youtube", "tiktok", "x")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger("100ptofly")
+
+
+def run_market(
+    market_code: str,
+    *,
+    db: AutopilotDB,
+    dry_run: bool,
+    demo: bool,
+    platforms: List[str],
+    min_discount: float,
+    max_deals: int,
+    skip_video: bool,
+) -> List[Dict[str, Any]]:
+    shared = load_shared_credentials()
+    market_creds = load_market_credentials(market_code)
+    market_cfg = MARKETS[market_code]
+    r2 = R2Uploader(shared)
+
+    logger.info(
+        "=== Starting market [%s] %s (%s) | dry_run=%s demo=%s platforms=%s ===",
+        market_code.upper(),
+        market_cfg.brand_name,
+        market_cfg.handle,
+        dry_run,
+        demo,
+        ",".join(platforms),
+    )
+
+    if demo:
+        deals: List[FlightDeal] = [make_demo_deal(market_code)]
+    else:
+        deals = fetch_best_deals(
+            market_code,
+            shared.travelpayouts_token,
+            db,
+            min_discount_pct=min_discount,
+            max_deals=max_deals,
+            ignore_dedup=dry_run,
+        )
+
+    if not deals:
+        logger.info("[%s] No new deals >=%.1f%% off found in this run.", market_code.upper(), min_discount)
+        return []
+
+    summaries: List[Dict[str, Any]] = []
+
+    for deal in deals:
+        # Preview episode number first; only consume permanently if not dry_run
+        ep_num, ep_label = db.peek_next_episode(market_code)
+        deal.episode_num = ep_num
+        deal.episode_label = ep_label
+
+        build_affiliate_links(deal, shared)
+        copy = build_copy_bundle(deal)
+
+        logger.info(
+            "[%s] Selected %s: %s(%s)->%s(%s) %s (%s vs %s, -%.1f%%, %s~%s)",
+            market_code.upper(),
+            deal.episode_label,
+            deal.origin_city,
+            deal.origin,
+            deal.dest_city,
+            deal.destination,
+            format_price(deal.price, market_code),
+            deal.airline_name,
+            format_price(deal.baseline_price, market_code),
+            deal.discount_pct,
+            deal.depart_date,
+            deal.return_date,
+        )
+
+        # 1. Generate 4:5 & 9:16 boarding-pass cards
+        cards = generate_boarding_pass_cards(deal, OUTPUT_DIR)
+
+        # 2. Generate 9:16 edge-tts + ffmpeg short video when video platforms are targeted
+        need_video = (
+            not skip_video
+            and (
+                "youtube" in platforms
+                or "tiktok" in platforms
+                or ("instagram" in platforms and market_creds.ig_media_type == "REELS")
+            )
+        )
+        video_path: Optional[Path] = None
+        if need_video:
+            video_path = generate_short_video(deal, cards.card_9x16_path, copy.tts_script, OUTPUT_DIR)
+
+        # 3. Upload assets to Cloudflare R2 (for IG / Threads public HTTPS URLs + Bio Site)
+        card_4x5_url = ""
+        video_url = ""
+        if not dry_run and r2.is_configured:
+            key_prefix = f"cards/{market_code}/{deal.deal_id}"
+            card_4x5_url = r2.upload_file(cards.card_4x5_path, f"{key_prefix}_4x5.jpg")
+            if video_path and market_creds.ig_media_type == "REELS" and "instagram" in platforms:
+                video_url = r2.upload_file(video_path, f"{key_prefix}_9x16.mp4")
+        elif not dry_run and ("threads" in platforms or "instagram" in platforms):
+            logger.warning(
+                "[%s] R2 is not configured — Threads/Instagram image uploads require public HTTPS URLs.",
+                market_code.upper(),
+            )
+
+        # 4. Sync bio_site/deals.json (so GitHub Pages stays updated before/during social replies)
+        if not dry_run:
+            sync_deals_json(deal, card_image_url=card_4x5_url)
+            logger.info("[%s] Synced deal %s to bio_site/deals.json", market_code.upper(), deal.deal_id)
+
+        # 5. Publish to configured platforms (failures are isolated per platform!)
+        results: Dict[str, Any] = {}
+
+        if "threads" in platforms:
+            try:
+                results["threads"] = publish_threads(
+                    market_creds, copy, image_url=card_4x5_url, dry_run=dry_run
+                )
+            except Exception as exc:
+                logger.exception("[%s] Threads publish failed", market_code.upper())
+                results["threads"] = {"status": "error", "error": str(exc)}
+
+        if "instagram" in platforms:
+            try:
+                results["instagram"] = publish_instagram(
+                    market_creds,
+                    copy,
+                    image_url=card_4x5_url,
+                    video_url=video_url,
+                    dry_run=dry_run,
+                )
+            except Exception as exc:
+                logger.exception("[%s] Instagram publish failed", market_code.upper())
+                results["instagram"] = {"status": "error", "error": str(exc)}
+
+        if "youtube" in platforms:
+            try:
+                results["youtube"] = publish_youtube_shorts(
+                    market_creds, copy, video_path=video_path, dry_run=dry_run
+                )
+            except Exception as exc:
+                logger.exception("[%s] YouTube Shorts publish failed", market_code.upper())
+                results["youtube"] = {"status": "error", "error": str(exc)}
+
+        if "tiktok" in platforms:
+            try:
+                results["tiktok"] = publish_tiktok(
+                    market_creds, copy, video_path=video_path, dry_run=dry_run
+                )
+            except Exception as exc:
+                logger.exception("[%s] TikTok publish failed", market_code.upper())
+                results["tiktok"] = {"status": "error", "error": str(exc)}
+
+        if "x" in platforms:
+            try:
+                results["x"] = publish_x(market_creds, copy, dry_run=dry_run)
+            except Exception as exc:
+                logger.exception("[%s] X publish failed", market_code.upper())
+                results["x"] = {"status": "error", "error": str(exc)}
+
+        # Commit episode number & 48h dedup record ONLY if at least 1 platform actually published
+        any_published = any(r.get("status") == "published" for r in results.values())
+        if not dry_run and any_published:
+            db.consume_next_episode(market_code)
+            db.record_published_deal(
+                market=market_code,
+                episode_label=deal.episode_label,
+                origin=deal.origin,
+                destination=deal.destination,
+                depart_date=deal.depart_date,
+                return_date=deal.return_date,
+                price=deal.price,
+                baseline_price=deal.baseline_price,
+                discount_pct=deal.discount_pct,
+                airline=deal.airline,
+                results=results,
+            )
+            logger.info(
+                "[%s] Committed %s to SQLite (48h dedup active).",
+                market_code.upper(),
+                deal.episode_label,
+            )
+        elif not dry_run:
+            logger.warning(
+                "[%s] No platform succeeded for %s; episode counter NOT consumed.",
+                market_code.upper(),
+                deal.episode_label,
+            )
+
+        summaries.append(
+            {
+                "market": market_code,
+                "episode": deal.episode_label,
+                "deal_id": deal.deal_id,
+                "route": f"{deal.origin}->{deal.destination}",
+                "price": format_price(deal.price, market_code),
+                "discount_pct": deal.discount_pct,
+                "card_4x5": str(cards.card_4x5_path),
+                "card_9x16": str(cards.card_9x16_path),
+                "video": str(video_path) if video_path else None,
+                "card_4x5_url": card_4x5_url,
+                "results": results,
+            }
+        )
+
+    return summaries
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="100ptofly TW + KR Dual-Market Flight & Hotel Deal Autopilot"
+    )
+    parser.add_argument(
+        "--market",
+        choices=("tw", "kr", "all"),
+        default="all",
+        help="Target market to run (default: all).",
+    )
+    parser.add_argument(
+        "--platforms",
+        default="all",
+        help="Comma-separated platforms (threads,instagram,youtube,tiktok,x) or 'all'.",
+    )
+    parser.add_argument(
+        "--min-discount",
+        type=float,
+        default=DEFAULT_MIN_DISCOUNT_PCT,
+        help=f"Minimum discount %% vs baseline fare (default: {DEFAULT_MIN_DISCOUNT_PCT}).",
+    )
+    parser.add_argument(
+        "--max-deals",
+        type=int,
+        default=1,
+        help="Maximum deals to publish per market per run (default: 1).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Generate assets & preview API payloads without publishing or consuming episode numbers.",
+    )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Use synthetic demo flight deals (no Travelpayouts API call).",
+    )
+    parser.add_argument(
+        "--skip-video",
+        action="store_true",
+        help="Skip ffmpeg/edge-tts short video rendering.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    load_dotenv()
+    args = parse_args(argv)
+
+    if args.platforms.strip().lower() == "all":
+        platforms = list(ALL_PLATFORMS)
+    else:
+        platforms = [p.strip().lower() for p in args.platforms.split(",") if p.strip()]
+        invalid = [p for p in platforms if p not in ALL_PLATFORMS]
+        if invalid:
+            logger.error("Invalid platforms: %s (choose from %s)", invalid, ALL_PLATFORMS)
+            return 2
+
+    target_markets = ["tw", "kr"] if args.market == "all" else [args.market]
+    db = AutopilotDB()
+    all_summaries: List[Dict[str, Any]] = []
+    any_hard_error = False
+
+    for m in target_markets:
+        try:
+            summaries = run_market(
+                m,
+                db=db,
+                dry_run=args.dry_run,
+                demo=args.demo,
+                platforms=platforms,
+                min_discount=args.min_discount,
+                max_deals=args.max_deals,
+                skip_video=args.skip_video,
+            )
+            all_summaries.extend(summaries)
+            for s in summaries:
+                for res in s.get("results", {}).values():
+                    if res.get("status") == "error":
+                        any_hard_error = True
+        except Exception:
+            logger.exception("Unhandled error in market %s", m)
+            any_hard_error = True
+
+    print(json.dumps(all_summaries, ensure_ascii=False, indent=2))
+    return 1 if any_hard_error else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

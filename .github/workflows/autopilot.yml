@@ -1,0 +1,170 @@
+name: 100ptofly Autopilot
+
+on:
+  schedule:
+    # 3x daily at TW/KR peak engagement hours:
+    # 00:00 UTC (08:00 TPE / 09:00 ICN)
+    # 04:00 UTC (12:00 TPE / 13:00 ICN)
+    # 11:00 UTC (19:00 TPE / 20:00 ICN)
+    - cron: "0 0 * * *"
+    - cron: "0 4 * * *"
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "執行市場 (kr / tw / all)"
+        required: true
+        default: "kr"
+        type: choice
+        options:
+          - kr
+          - tw
+          - all
+      platforms:
+        description: "目標平台 (all 或逗號分隔: threads,instagram,youtube,tiktok,x)"
+        required: true
+        default: "all"
+        type: string
+      dry_run:
+        description: "乾跑預覽模式（僅生成圖卡/文案不實際發文，不消耗 #NNN 編號）"
+        required: false
+        default: false
+        type: boolean
+      demo:
+        description: "使用內建示範機票（離線測試用，不呼叫 Travelpayouts）"
+        required: false
+        default: false
+        type: boolean
+      min_discount:
+        description: "最低跳水折扣百分比 (預設 22)"
+        required: false
+        default: "22"
+        type: string
+      skip_video:
+        description: "略過短影音渲染（僅跑圖文平台如 IG Feed + Threads 時可加快速度）"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: autopilot-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run-autopilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install system dependencies (ffmpeg + Noto CJK fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-cjk
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run 100ptofly Autopilot
+        env:
+          # Shared intelligence, affiliates & Cloudflare R2
+          TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
+          TRAVELPAYOUTS_MARKER: ${{ secrets.TRAVELPAYOUTS_MARKER }}
+          AGODA_CID: ${{ secrets.AGODA_CID }}
+          TRIP_ALLIANCE_ID: ${{ secrets.TRIP_ALLIANCE_ID }}
+          TRIP_SID: ${{ secrets.TRIP_SID }}
+          KLOOK_AID: ${{ secrets.KLOOK_AID }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+          BIO_SITE_URL: ${{ vars.BIO_SITE_URL || 'https://syctw.github.io/100ptofly-autopilot/' }}
+
+          # Taiwan market isolated secrets (TW_*)
+          TW_THREADS_ACCESS_TOKEN: ${{ secrets.TW_THREADS_ACCESS_TOKEN }}
+          TW_THREADS_USER_ID: ${{ secrets.TW_THREADS_USER_ID }}
+          TW_IG_ACCESS_TOKEN: ${{ secrets.TW_IG_ACCESS_TOKEN }}
+          TW_IG_USER_ID: ${{ secrets.TW_IG_USER_ID }}
+          TW_IG_MEDIA_TYPE: ${{ vars.TW_IG_MEDIA_TYPE || 'IMAGE' }}
+          TW_YOUTUBE_CLIENT_ID: ${{ secrets.TW_YOUTUBE_CLIENT_ID }}
+          TW_YOUTUBE_CLIENT_SECRET: ${{ secrets.TW_YOUTUBE_CLIENT_SECRET }}
+          TW_YOUTUBE_REFRESH_TOKEN: ${{ secrets.TW_YOUTUBE_REFRESH_TOKEN }}
+          TW_TIKTOK_ACCESS_TOKEN: ${{ secrets.TW_TIKTOK_ACCESS_TOKEN }}
+          TW_TIKTOK_MODE: ${{ vars.TW_TIKTOK_MODE || 'inbox' }}
+          TW_X_API_KEY: ${{ secrets.TW_X_API_KEY }}
+          TW_X_API_SECRET: ${{ secrets.TW_X_API_SECRET }}
+          TW_X_ACCESS_TOKEN: ${{ secrets.TW_X_ACCESS_TOKEN }}
+          TW_X_ACCESS_TOKEN_SECRET: ${{ secrets.TW_X_ACCESS_TOKEN_SECRET }}
+          TW_X_INCLUDE_LINK: ${{ vars.TW_X_INCLUDE_LINK || 'false' }}
+
+          # Korea market isolated secrets (KR_*)
+          KR_THREADS_ACCESS_TOKEN: ${{ secrets.KR_THREADS_ACCESS_TOKEN }}
+          KR_THREADS_USER_ID: ${{ secrets.KR_THREADS_USER_ID }}
+          KR_IG_ACCESS_TOKEN: ${{ secrets.KR_IG_ACCESS_TOKEN }}
+          KR_IG_USER_ID: ${{ secrets.KR_IG_USER_ID }}
+          KR_IG_MEDIA_TYPE: ${{ vars.KR_IG_MEDIA_TYPE || 'IMAGE' }}
+          KR_YOUTUBE_CLIENT_ID: ${{ secrets.KR_YOUTUBE_CLIENT_ID }}
+          KR_YOUTUBE_CLIENT_SECRET: ${{ secrets.KR_YOUTUBE_CLIENT_SECRET }}
+          KR_YOUTUBE_REFRESH_TOKEN: ${{ secrets.KR_YOUTUBE_REFRESH_TOKEN }}
+          KR_TIKTOK_ACCESS_TOKEN: ${{ secrets.KR_TIKTOK_ACCESS_TOKEN }}
+          KR_TIKTOK_MODE: ${{ vars.KR_TIKTOK_MODE || 'inbox' }}
+          KR_X_API_KEY: ${{ secrets.KR_X_API_KEY }}
+          KR_X_API_SECRET: ${{ secrets.KR_X_API_SECRET }}
+          KR_X_ACCESS_TOKEN: ${{ secrets.KR_X_ACCESS_TOKEN }}
+          KR_X_ACCESS_TOKEN_SECRET: ${{ secrets.KR_X_ACCESS_TOKEN_SECRET }}
+          KR_X_INCLUDE_LINK: ${{ vars.KR_X_INCLUDE_LINK || 'false' }}
+        run: |
+          MARKET="${{ github.event.inputs.market || 'all' }}"
+          PLATFORMS="${{ github.event.inputs.platforms || 'all' }}"
+          MIN_DISCOUNT="${{ github.event.inputs.min_discount || '22' }}"
+
+          ARGS=(--market "$MARKET" --platforms "$PLATFORMS" --min-discount "$MIN_DISCOUNT")
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "${{ github.event.inputs.demo }}" = "true" ]; then
+            ARGS+=(--demo)
+          fi
+          if [ "${{ github.event.inputs.skip_video }}" = "true" ]; then
+            ARGS+=(--skip-video)
+          fi
+
+          echo "Running: python -m src.main ${ARGS[*]}"
+          python -m src.main "${ARGS[@]}"
+
+      - name: Upload generated boarding passes & videos as workflow artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-assets-${{ github.run_id }}
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Persist SQLite state & bio_site/deals.json
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "100ptofly-bot"
+          git config user.email "100ptofly-bot@users.noreply.github.com"
+          git add data/autopilot.db bio_site/deals.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(autopilot): sync deals.json and SQLite state [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          else
+            echo "No state changes to commit."
+          fi

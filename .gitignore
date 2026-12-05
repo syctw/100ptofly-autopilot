@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+output/
+*.mp4
+*.mp3
+*.jpg
+*.jpeg
+*.png
+!bio_site/*.png
+.DS_Store
+Thumbs.db
+*.log

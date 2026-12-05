@@ -1,0 +1,18 @@
+{
+  "updated_at": "",
+  "markets": {
+    "tw": {
+      "brand": "特休的100種飛法",
+      "handle": "@100ptofly.tw",
+      "currency": "TWD",
+      "origins": ["TPE", "KHH"]
+    },
+    "kr": {
+      "brand": "연차 쓰는 100가지 비행",
+      "handle": "@100ptofly.kr",
+      "currency": "KRW",
+      "origins": ["ICN", "PUS"]
+    }
+  },
+  "deals": []
+}

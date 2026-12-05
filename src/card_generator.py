@@ -1,0 +1,424 @@
+"""Pillow vector-style boarding pass card generator (4:5 1080x1350 & 9:16 1080x1920)."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+from PIL import Image, ImageDraw, ImageFont
+
+from .config import MARKETS, OUTPUT_DIR, format_price
+from .fetcher import FlightDeal
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class GeneratedCards:
+    card_4x5_path: Path
+    card_9x16_path: Path
+
+
+def _find_font(market_code: str, bold: bool = True) -> Tuple[Optional[str], int]:
+    """Locate the best CJK font (and TTC index) available on Linux (GitHub Actions) or Windows."""
+    # In NotoSansCJK-*.ttc on Ubuntu: 0=JP, 1=KR, 2=SC, 3=TC, 4=HK
+    cjk_ttc_index = 1 if market_code == "kr" else 3
+
+    if market_code == "kr":
+        candidates: List[Tuple[str, int]] = (
+            [
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", cjk_ttc_index),
+                ("/usr/share/fonts/truetype/noto/NotoSansKR-Bold.ttf", 0),
+                ("/usr/share/fonts/opentype/noto/NotoSansKR-Bold.otf", 0),
+                ("C:/Windows/Fonts/malgunbd.ttf", 0),
+                ("C:/Windows/Fonts/NotoSansKR-Bold.ttf", 0),
+            ]
+            if bold
+            else [
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", cjk_ttc_index),
+                ("/usr/share/fonts/truetype/noto/NotoSansKR-Regular.ttf", 0),
+                ("/usr/share/fonts/opentype/noto/NotoSansKR-Regular.otf", 0),
+                ("C:/Windows/Fonts/malgun.ttf", 0),
+                ("C:/Windows/Fonts/NotoSansKR-Regular.ttf", 0),
+            ]
+        )
+    else:
+        candidates = (
+            [
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", cjk_ttc_index),
+                ("/usr/share/fonts/truetype/noto/NotoSansTC-Bold.ttf", 0),
+                ("/usr/share/fonts/opentype/noto/NotoSansTC-Bold.otf", 0),
+                ("C:/Windows/Fonts/msjhbd.ttc", 0),
+                ("C:/Windows/Fonts/NotoSansTC-Bold.ttf", 0),
+            ]
+            if bold
+            else [
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", cjk_ttc_index),
+                ("/usr/share/fonts/truetype/noto/NotoSansTC-Regular.ttf", 0),
+                ("/usr/share/fonts/opentype/noto/NotoSansTC-Regular.otf", 0),
+                ("C:/Windows/Fonts/msjh.ttc", 0),
+                ("C:/Windows/Fonts/NotoSansTC-Regular.ttf", 0),
+            ]
+        )
+
+    # Generic fallback fonts
+    candidates.extend(
+        [
+            ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+            ("C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf", 0),
+        ]
+    )
+
+    for path_str, index in candidates:
+        if Path(path_str).exists():
+            return path_str, index
+    return None, 0
+
+
+def _load_font(market_code: str, size: int, bold: bool = True) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    path_str, index = _find_font(market_code, bold=bold)
+    if path_str:
+        try:
+            return ImageFont.truetype(path_str, size=size, index=index)
+        except Exception:
+            try:
+                return ImageFont.truetype(path_str, size=size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def _create_gradient_bg(width: int, height: int, top_rgb: Tuple[int, int, int], bottom_rgb: Tuple[int, int, int]) -> Image.Image:
+    base = Image.new("RGB", (width, height), top_rgb)
+    draw = ImageDraw.Draw(base)
+    for y in range(height):
+        ratio = y / max(1, height - 1)
+        r = int(top_rgb[0] + (bottom_rgb[0] - top_rgb[0]) * ratio)
+        g = int(top_rgb[1] + (bottom_rgb[1] - top_rgb[1]) * ratio)
+        b = int(top_rgb[2] + (bottom_rgb[2] - top_rgb[2]) * ratio)
+        draw.line([(0, y), (width, y)], fill=(r, g, b))
+    return base
+
+
+def _draw_vector_airplane(
+    draw: ImageDraw.ImageDraw,
+    cx: float,
+    cy: float,
+    scale: float,
+    color: Tuple[int, int, int],
+) -> None:
+    """Draw a crisp right-pointing vector jet airplane silhouette using pure polygons."""
+    # Normalized coordinates centered around (0, 0), pointing right (+x)
+    fuselage = [
+        (1.00, 0.00),   # nose tip
+        (0.80, -0.10),
+        (0.28, -0.12),
+        (-0.22, -0.82),  # upper main wing tip
+        (-0.42, -0.82),
+        (-0.15, -0.11),
+        (-0.68, -0.09),
+        (-0.88, -0.36),  # upper tail fin
+        (-1.00, -0.36),
+        (-0.88, -0.04),
+        (-0.96, 0.00),   # tail tip
+        (-0.88, 0.04),
+        (-1.00, 0.36),   # lower tail fin
+        (-0.88, 0.36),
+        (-0.68, 0.09),
+        (-0.15, 0.11),
+        (-0.42, 0.82),   # lower main wing tip
+        (-0.22, 0.82),
+        (0.28, 0.12),
+        (0.80, 0.10),
+    ]
+    pts = [(cx + x * scale, cy + y * scale) for x, y in fuselage]
+    draw.polygon(pts, fill=color)
+
+
+def _draw_barcode(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    y0: int,
+    width: int,
+    height: int,
+    seed_text: str,
+    color: Tuple[int, int, int] = (20, 32, 56),
+) -> None:
+    """Draw a sharp deterministic boarding-pass barcode."""
+    digest = hashlib.sha256(seed_text.encode("utf-8")).hexdigest()
+    bits = "".join(f"{int(ch, 16):04b}" for ch in digest)
+    # Build alternating bar widths
+    x = x0
+    idx = 0
+    end_x = x0 + width
+    while x < end_x - 3:
+        bit = bits[idx % len(bits)]
+        bar_w = 5 if bit == "1" else 2
+        gap_w = 3 if bits[(idx + 7) % len(bits)] == "1" else 2
+        if x + bar_w <= end_x:
+            draw.rectangle([x, y0, x + bar_w, y0 + height], fill=color)
+        x += bar_w + gap_w
+        idx += 1
+
+
+def _draw_centered_text(
+    draw: ImageDraw.ImageDraw,
+    cx: float,
+    y: float,
+    text: str,
+    font: ImageFont.ImageFont,
+    fill: Tuple[int, int, int],
+) -> None:
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    draw.text((cx - tw / 2, y), text, font=font, fill=fill)
+
+
+def _render_boarding_pass(deal: FlightDeal, width: int, height: int, out_path: Path) -> Path:
+    cfg = MARKETS[deal.market]
+    is_tall = height >= 1800  # 9:16 vs 4:5
+
+    accent = cfg.accent_color
+    secondary = cfg.secondary_color
+    bg_top = (9, 20, 38)
+    bg_bottom = (18, 41, 78)
+    card_bg = (250, 251, 254)
+    ink_dark = (15, 27, 48)
+    ink_muted = (100, 116, 139)
+    panel_bg = (239, 244, 252)
+
+    img = _create_gradient_bg(width, height, bg_top, bg_bottom)
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    # Subtle decorative aviation radar circles on background
+    for radius in (260, 420, 580):
+        draw.ellipse(
+            [width - radius, -radius // 2, width + radius, radius + radius // 2],
+            outline=(255, 255, 255, 16),
+            width=2,
+        )
+    for radius in (220, 360):
+        draw.ellipse(
+            [-radius // 2, height - radius, radius + radius // 2, height + radius],
+            outline=(accent[0], accent[1], accent[2], 24),
+            width=2,
+        )
+
+    # Fonts
+    f_brand = _load_font(deal.market, 46 if not is_tall else 52, bold=True)
+    f_handle = _load_font(deal.market, 26 if not is_tall else 30, bold=False)
+    f_ep = _load_font(deal.market, 34 if not is_tall else 38, bold=True)
+    f_strip = _load_font(deal.market, 24, bold=True)
+    f_iata = _load_font(deal.market, 106 if not is_tall else 116, bold=True)
+    f_city = _load_font(deal.market, 34 if not is_tall else 38, bold=True)
+    f_price = _load_font(deal.market, 78 if not is_tall else 86, bold=True)
+    f_base = _load_font(deal.market, 30 if not is_tall else 34, bold=False)
+    f_badge = _load_font(deal.market, 32 if not is_tall else 36, bold=True)
+    f_label = _load_font(deal.market, 22 if not is_tall else 24, bold=False)
+    f_val = _load_font(deal.market, 30 if not is_tall else 34, bold=True)
+    f_cta = _load_font(deal.market, 27 if not is_tall else 30, bold=True)
+    f_small = _load_font(deal.market, 21, bold=False)
+
+    # Layout geometry
+    pad_x = 68
+    top_y = 66 if not is_tall else 175
+
+    # Brand Header above the boarding pass
+    draw.text((pad_x, top_y), cfg.brand_name, font=f_brand, fill=(255, 255, 255))
+    draw.text((pad_x, top_y + (60 if not is_tall else 68)), cfg.handle, font=f_handle, fill=(176, 198, 232))
+
+    # Episode Pill (#001 ~ #100) at top right
+    ep_text = deal.episode_label
+    ep_bbox = draw.textbbox((0, 0), ep_text, font=f_ep)
+    ep_w = (ep_bbox[2] - ep_bbox[0]) + 52
+    ep_h = 64 if not is_tall else 70
+    ep_x1 = width - pad_x
+    ep_x0 = ep_x1 - ep_w
+    ep_y0 = top_y + 6
+    draw.rounded_rectangle([ep_x0, ep_y0, ep_x1, ep_y0 + ep_h], radius=ep_h // 2, fill=accent)
+    _draw_centered_text(draw, (ep_x0 + ep_x1) / 2, ep_y0 + (11 if not is_tall else 13), ep_text, f_ep, (255, 255, 255))
+
+    # Boarding Pass Card Container
+    card_x0 = pad_x
+    card_x1 = width - pad_x
+    card_w = card_x1 - card_x0
+    card_y0 = top_y + (126 if not is_tall else 160)
+    card_y1 = height - (96 if not is_tall else 210)
+    tear_y = card_y1 - (235 if not is_tall else 285)
+
+    # Soft drop shadow
+    draw.rounded_rectangle(
+        [card_x0 + 6, card_y0 + 14, card_x1 + 6, card_y1 + 14],
+        radius=38,
+        fill=(0, 0, 0, 95),
+    )
+    # Main card body
+    draw.rounded_rectangle([card_x0, card_y0, card_x1, card_y1], radius=38, fill=card_bg)
+
+    # Top colored boarding-pass strip
+    strip_h = 84 if not is_tall else 94
+    draw.rounded_rectangle([card_x0, card_y0, card_x1, card_y0 + strip_h], radius=38, fill=accent)
+    # Square off bottom corners of header strip
+    draw.rectangle([card_x0, card_y0 + strip_h - 32, card_x1, card_y0 + strip_h], fill=accent)
+
+    strip_left = "BOARDING PASS  •  SPECIAL FARE"
+    draw.text((card_x0 + 36, card_y0 + (strip_h - 30) // 2), strip_left, font=f_strip, fill=(255, 255, 255))
+
+    disc_int = int(round(deal.discount_pct))
+    disc_pill = f"-{disc_int}% OFF"
+    dp_bbox = draw.textbbox((0, 0), disc_pill, font=f_strip)
+    dp_w = (dp_bbox[2] - dp_bbox[0]) + 34
+    dp_x1 = card_x1 - 30
+    dp_x0 = dp_x1 - dp_w
+    dp_y0 = card_y0 + 16
+    dp_y1 = card_y0 + strip_h - 16
+    draw.rounded_rectangle([dp_x0, dp_y0, dp_x1, dp_y1], radius=24, fill=(15, 27, 48))
+    _draw_centered_text(draw, (dp_x0 + dp_x1) / 2, dp_y0 + ((dp_y1 - dp_y0) - 28) // 2, disc_pill, f_strip, (255, 214, 102))
+
+    # Route section: ORIGIN --- ✈ --- DESTINATION
+    route_y = card_y0 + strip_h + (42 if not is_tall else 66)
+    left_cx = card_x0 + card_w * 0.22
+    right_cx = card_x0 + card_w * 0.78
+    mid_cx = card_x0 + card_w * 0.50
+
+    _draw_centered_text(draw, left_cx, route_y, deal.origin, f_iata, ink_dark)
+    _draw_centered_text(draw, right_cx, route_y, deal.destination, f_iata, ink_dark)
+
+    # Dotted flight path + Vector Airplane in center
+    plane_cy = route_y + (64 if not is_tall else 70)
+    dot_start = int(card_x0 + card_w * 0.36)
+    dot_end = int(card_x0 + card_w * 0.64)
+    for dx in range(dot_start, dot_end, 16):
+        if abs(dx - mid_cx) > 36:
+            draw.ellipse([dx - 3, plane_cy - 3, dx + 3, plane_cy + 3], fill=(175, 190, 212))
+    _draw_vector_airplane(draw, mid_cx, plane_cy, scale=30 if not is_tall else 34, color=accent)
+
+    # City names underneath IATA codes
+    city_y = route_y + (126 if not is_tall else 142)
+    _draw_centered_text(draw, left_cx, city_y, deal.origin_city, f_city, ink_muted)
+    _draw_centered_text(draw, right_cx, city_y, deal.dest_city, f_city, ink_dark)
+
+    # Direct / Stops pill between cities
+    if deal.market == "tw":
+        direct_label = "直飛來回" if deal.is_direct else "1轉機來回"
+    else:
+        direct_label = "직항 왕복" if deal.is_direct else "1회 경유"
+    dl_bbox = draw.textbbox((0, 0), direct_label, font=f_label)
+    dl_w = (dl_bbox[2] - dl_bbox[0]) + 32
+    draw.rounded_rectangle(
+        [mid_cx - dl_w / 2, city_y + 4, mid_cx + dl_w / 2, city_y + 44],
+        radius=20,
+        fill=(secondary[0], secondary[1], secondary[2], 32),
+        outline=secondary,
+        width=2,
+    )
+    _draw_centered_text(draw, mid_cx, city_y + 9, direct_label, f_label, secondary)
+
+    # Price highlight box
+    price_box_y0 = city_y + (76 if not is_tall else 104)
+    price_box_h = 186 if not is_tall else 220
+    draw.rounded_rectangle(
+        [card_x0 + 36, price_box_y0, card_x1 - 36, price_box_y0 + price_box_h],
+        radius=26,
+        fill=panel_bg,
+    )
+
+    price_str = format_price(deal.price, deal.market)
+    base_str = format_price(deal.baseline_price, deal.market)
+    save_str = format_price(deal.savings_amount, deal.market)
+
+    if deal.market == "tw":
+        price_kicker = "來回含稅跳水價"
+        save_text = f"原均價 {base_str}  •  直接現省 {save_str}"
+    else:
+        price_kicker = "왕복 초특가 항공권"
+        save_text = f"평균 {base_str} 대비  •  {save_str} 절약"
+
+    _draw_centered_text(draw, mid_cx, price_box_y0 + 18, price_kicker, f_label, ink_muted)
+    _draw_centered_text(draw, mid_cx, price_box_y0 + (48 if not is_tall else 56), price_str, f_price, accent)
+    _draw_centered_text(draw, mid_cx, price_box_y0 + (142 if not is_tall else 166), save_text, f_base, ink_dark)
+
+    # 2x2 Flight & PTO details grid
+    grid_y0 = price_box_y0 + price_box_h + (34 if not is_tall else 54)
+    col1_x = card_x0 + 44
+    col2_x = card_x0 + card_w // 2 + 18
+    row_gap = 96 if not is_tall else 118
+
+    if deal.market == "tw":
+        labels = [
+            ("DEPART / 出發日期", deal.depart_date),
+            ("RETURN / 回程日期", deal.return_date),
+            ("PTO PLAN / 特休排法", f"請 {deal.pto_days} 天玩 {deal.trip_days} 天"),
+            ("AIRLINE / 執飛航空", deal.airline_name),
+        ]
+    else:
+        labels = [
+            ("DEPART / 출발일", deal.depart_date),
+            ("RETURN / 귀국일", deal.return_date),
+            ("PTO PLAN / 연차 꿀팁", f"연차 {deal.pto_days}일 · {deal.nights}박{deal.trip_days}일"),
+            ("AIRLINE / 항공사", deal.airline_name),
+        ]
+
+    positions = [
+        (col1_x, grid_y0),
+        (col2_x, grid_y0),
+        (col1_x, grid_y0 + row_gap),
+        (col2_x, grid_y0 + row_gap),
+    ]
+    for (lx, ly), (lbl, val) in zip(positions, labels):
+        draw.text((lx, ly), lbl, font=f_label, fill=ink_muted)
+        draw.text((lx, ly + 30), val, font=f_val, fill=ink_dark)
+
+    # Perforated tear line + semicircular ticket notches
+    notch_r = 26
+    # Sample approximate background color at tear_y for seamless cutout illusion
+    ratio = tear_y / max(1, height - 1)
+    notch_rgb = tuple(int(bg_top[i] + (bg_bottom[i] - bg_top[i]) * ratio) for i in range(3))
+    draw.ellipse([card_x0 - notch_r, tear_y - notch_r, card_x0 + notch_r, tear_y + notch_r], fill=notch_rgb)
+    draw.ellipse([card_x1 - notch_r, tear_y - notch_r, card_x1 + notch_r, tear_y + notch_r], fill=notch_rgb)
+
+    dash_x = card_x0 + notch_r + 14
+    while dash_x < card_x1 - notch_r - 14:
+        draw.line([(dash_x, tear_y), (min(dash_x + 14, card_x1 - notch_r - 14), tear_y)], fill=(196, 206, 224), width=3)
+        dash_x += 26
+
+    # Ticket Stub: Barcode + CTA
+    bc_y = tear_y + (28 if not is_tall else 44)
+    bc_h = 84 if not is_tall else 100
+    bc_w = card_w - 96
+    seed = f"{deal.market}-{deal.episode_label}-{deal.origin}-{deal.destination}-{deal.depart_date}-{deal.price}"
+    _draw_barcode(draw, card_x0 + 48, bc_y, bc_w, bc_h, seed)
+
+    code_line = f"100PTOFLY  •  {deal.origin}→{deal.destination}  •  {deal.episode_label}  •  {deal.airline or 'AIR'}"
+    _draw_centered_text(draw, mid_cx, bc_y + bc_h + 14, code_line, f_small, ink_muted)
+
+    cta_text = (
+        "簡介 Bio 連結一鍵領取同日機票＋飯店＋行程"
+        if deal.market == "tw"
+        else "프로필 링크에서 같은 날짜 항공권·숙소 한 번에 예약"
+    )
+    _draw_centered_text(draw, mid_cx, bc_y + bc_h + (52 if not is_tall else 64), cta_text, f_cta, accent)
+
+    # Subtle bottom watermark on dark canvas
+    footer_note = f"{cfg.brand_name}  |  {cfg.handle}  |  syctw.github.io/100ptofly-autopilot"
+    _draw_centered_text(draw, width / 2, card_y1 + (28 if not is_tall else 48), footer_note, f_small, (160, 182, 214))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(out_path, format="JPEG", quality=94, optimize=True)
+    logger.info("Generated boarding pass card: %s (%dx%d)", out_path, width, height)
+    return out_path
+
+
+def generate_boarding_pass_cards(deal: FlightDeal, output_dir: Path = OUTPUT_DIR) -> GeneratedCards:
+    """Generate both 4:5 (Feed/Threads) and 9:16 (Reels/Shorts/TikTok) boarding pass cards."""
+    slug = f"{deal.market}_{deal.episode_label.lstrip('#')}_{deal.origin}_{deal.destination}_{deal.depart_date}"
+    market_out = Path(output_dir) / deal.market
+    market_out.mkdir(parents=True, exist_ok=True)
+
+    card_4x5 = _render_boarding_pass(deal, 1080, 1350, market_out / f"{slug}_4x5.jpg")
+    card_9x16 = _render_boarding_pass(deal, 1080, 1920, market_out / f"{slug}_9x16.jpg")
+    return GeneratedCards(card_4x5_path=card_4x5, card_9x16_path=card_9x16)

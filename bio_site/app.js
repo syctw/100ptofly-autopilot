@@ -15,9 +15,11 @@ const I18N = {
     ptoVal: (d) => `請 ${d.pto_days} 天玩 ${d.trip_days} 天`,
     airline: "執飛航空",
     btnFlight: "✈️ 查同日跳水機票",
+    btnYoutube: "▶ 看 15 秒 YouTube 語音攻略",
     btnAgoda: "🏨 Agoda 住宿",
     btnTrip: "🏨 Trip.com 飯店",
     btnKlook: "🎟️ Klook 當地票券 / eSIM",
+    ytChannelUrl: "https://www.youtube.com/@100ptofly_tw/shorts",
     disclaimer: "票價由即時機票雷達自動抓取，實際價格與艙等以各訂票平台結帳頁面為準；部分連結含聯盟行銷回饋。",
   },
   kr: {
@@ -36,9 +38,11 @@ const I18N = {
     ptoVal: (d) => `연차 ${d.pto_days}일 · ${d.nights}박${d.trip_days}일`,
     airline: "항공사",
     btnFlight: "✈️ 동일 일정 최저가 항공권",
+    btnYoutube: "▶ 유튜브 15초 특가 브리핑 보기",
     btnAgoda: "🏨 아고다 숙소",
     btnTrip: "🏨 트립닷컴 호텔",
     btnKlook: "🎟️ 클룩 투어 · 유심",
+    ytChannelUrl: "https://www.youtube.com/@100ptofly_kr/shorts",
     disclaimer: "항공권 가격은 실시간 변동될 수 있으며 최종 요금은 예약 사이트 기준입니다. 일부 링크에는 제휴 마케팅 수수료가 포함될 수 있습니다.",
   },
 };
@@ -152,6 +156,7 @@ function render() {
           <div class="tear-line"></div>
 
           <div class="ticket-actions">
+            <a class="cta-btn cta-youtube" href="${escapeHtml(d.youtube_url || t.ytChannelUrl)}" target="_blank" rel="noopener noreferrer">${t.btnYoutube}</a>
             <a class="cta-btn cta-flight" href="${escapeHtml(links.flight || "#")}" target="_blank" rel="noopener noreferrer">${t.btnFlight}</a>
             <a class="cta-btn cta-agoda" href="${escapeHtml(links.agoda || "#")}" target="_blank" rel="noopener noreferrer">${t.btnAgoda}</a>
             <a class="cta-btn cta-trip" href="${escapeHtml(links.trip || "#")}" target="_blank" rel="noopener noreferrer">${t.btnTrip}</a>

@@ -114,6 +114,7 @@ def sync_deals_json(
     deal: FlightDeal,
     *,
     card_image_url: str = "",
+    youtube_url: str = "",
     deals_json_path: Path = DEALS_JSON_PATH,
     max_entries: int = 40,
 ) -> Dict[str, object]:
@@ -157,6 +158,7 @@ def sync_deals_json(
         "airline_name": deal.airline_name,
         "is_direct": deal.is_direct,
         "card_image_url": card_image_url,
+        "youtube_url": youtube_url or market_cfg.youtube_channel_url,
         "links": deal.links,
         "published_at": now_iso,
     }

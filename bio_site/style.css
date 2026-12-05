@@ -317,6 +317,14 @@ body {
   transform: translateY(-1px);
 }
 
+.cta-youtube {
+  grid-column: 1 / -1;
+  background: #ff0033;
+  color: #ffffff;
+  font-size: 0.9rem;
+  padding: 12px;
+}
+
 .cta-flight {
   grid-column: 1 / -1;
   background: var(--accent);

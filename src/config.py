@@ -36,6 +36,8 @@ class MarketConfig:
     trip_locale: str
     klook_lang: str
     tts_voice: str
+    youtube_handle: str
+    youtube_channel_url: str
     accent_color: Tuple[int, int, int]
     secondary_color: Tuple[int, int, int]
 
@@ -56,6 +58,8 @@ MARKETS: Dict[str, MarketConfig] = {
         trip_locale="zh-TW",
         klook_lang="zh-TW",
         tts_voice="zh-TW-HsiaoChenNeural",
+        youtube_handle="@100ptofly_tw",
+        youtube_channel_url="https://www.youtube.com/@100ptofly_tw/shorts",
         accent_color=(255, 107, 74),  # Warm coral
         secondary_color=(24, 169, 153),  # Teal
     ),
@@ -74,6 +78,8 @@ MARKETS: Dict[str, MarketConfig] = {
         trip_locale="ko-KR",
         klook_lang="ko",
         tts_voice="ko-KR-SunHiNeural",
+        youtube_handle="@100ptofly_kr",
+        youtube_channel_url="https://www.youtube.com/@100ptofly_kr/shorts",
         accent_color=(79, 129, 255),  # Vivid cobalt
         secondary_color=(255, 92, 138),  # Seoul rose
     ),

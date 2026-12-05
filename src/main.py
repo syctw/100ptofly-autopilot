@@ -145,14 +145,33 @@ def run_market(
                 market_code.upper(),
             )
 
-        # 4. Sync bio_site/deals.json (so GitHub Pages stays updated before/during social replies)
+        # 4. Publish YouTube Shorts FIRST so exact Shorts URL can funnel Threads / Bio Site traffic!
+        results: Dict[str, Any] = {}
+        published_youtube_url = ""
+
+        if "youtube" in platforms:
+            try:
+                yt_res = publish_youtube_shorts(
+                    market_creds, copy, video_path=video_path, dry_run=dry_run
+                )
+                results["youtube"] = yt_res
+                if yt_res.get("status") == "published" and yt_res.get("url"):
+                    published_youtube_url = str(yt_res["url"])
+                    copy = build_copy_bundle(deal, youtube_url=published_youtube_url)
+            except Exception as exc:
+                logger.exception("[%s] YouTube Shorts publish failed", market_code.upper())
+                results["youtube"] = {"status": "error", "error": str(exc)}
+
+        # 5. Sync bio_site/deals.json (includes exact YouTube Shorts URL for cross-platform traffic)
         if not dry_run:
-            sync_deals_json(deal, card_image_url=card_4x5_url)
+            sync_deals_json(
+                deal,
+                card_image_url=card_4x5_url,
+                youtube_url=published_youtube_url,
+            )
             logger.info("[%s] Synced deal %s to bio_site/deals.json", market_code.upper(), deal.deal_id)
 
-        # 5. Publish to configured platforms (failures are isolated per platform!)
-        results: Dict[str, Any] = {}
-
+        # 6. Publish to remaining platforms (Threads 1st reply & IG funnel straight to YouTube!)
         if "threads" in platforms:
             try:
                 results["threads"] = publish_threads(
@@ -174,15 +193,6 @@ def run_market(
             except Exception as exc:
                 logger.exception("[%s] Instagram publish failed", market_code.upper())
                 results["instagram"] = {"status": "error", "error": str(exc)}
-
-        if "youtube" in platforms:
-            try:
-                results["youtube"] = publish_youtube_shorts(
-                    market_creds, copy, video_path=video_path, dry_run=dry_run
-                )
-            except Exception as exc:
-                logger.exception("[%s] YouTube Shorts publish failed", market_code.upper())
-                results["youtube"] = {"status": "error", "error": str(exc)}
 
         if "tiktok" in platforms:
             try:
